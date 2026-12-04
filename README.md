@@ -42,9 +42,29 @@ camera ─► Anomalib (good / defective) ─► choose instruction ─► VLA p
 ## Repository layout
 
 ```text
-docs/   documentation
-src/    pipeline code (coming soon)
+docs/          documentation
+src/anomaly/   Anomalib defect detection: capture, train (Intel XPU / CUDA / CPU), OpenVINO inference
+src/sim/       MuJoCo copy of our table for Physical AI Studio, and synthetic brick images for Anomalib
 ```
+
+## Quickstart on the Intel laptop
+
+Needs [uv](https://docs.astral.sh/uv/). Train the defect detector on synthetic bricks:
+
+```bash
+cd src/sim && uv sync && uv run anomaly_data.py
+```
+
+```bash
+cd src/anomaly && uv sync --extra xpu && uv run train.py --data data/sim_bricks --model patchcore --int8
+```
+
+```bash
+uv run infer.py --model exports/patchcore/weights/openvino/model.xml --images data/sim_bricks/defect
+```
+
+Details: [src/anomaly/README.md](src/anomaly/README.md) and [src/sim/README.md](src/sim/README.md).
+Design decisions, status and known pitfalls: [CLAUDE.md](CLAUDE.md).
 
 ## License
 

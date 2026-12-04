@@ -37,3 +37,11 @@ Thumbs.db
 
 # Node
 node_modules/
+
+# Anomalib / OpenVINO outputs
+exports/
+openvino_cache/
+*.log
+
+# MuJoCo scene generated from src/sim/layout.yaml
+src/sim/scenes/
