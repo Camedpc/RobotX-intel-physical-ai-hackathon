@@ -1,6 +1,7 @@
 """Render a synthetic Anomalib dataset of Duplo bricks with MuJoCo.
 
     uv run anomaly_data.py --out ../anomaly/data/sim_bricks --good 350 --good-test 150 --per-defect 60
+    uv run anomaly_data.py --out ../anomaly/data/sim_2x2_red --sizes 2x2 --colors red --studs-up
 
 Each image is one brick, framed as if cropped from a camera frame around the detected brick.
 Varies size (1x2, 2x2, 2x3, 2x4, 2x2 tall), colour, orientation (studs up or on a side, any yaw),
@@ -134,11 +135,11 @@ def axis_quat(axis, angle) -> np.ndarray:
     return out
 
 
-def sample_pose(rng, half):
+def sample_pose(rng, half, studs_up_only=False):
     """Studs up (half the time) or lying on one of the 4 sides; returns (quat, rest_z, stud_dir_world)."""
     hx, hy, hh = half
     yaw = axis_quat((0, 0, 1), rng.uniform(0, 2 * math.pi))
-    if rng.random() < 0.5:
+    if studs_up_only or rng.random() < 0.5:
         tilt, rest = np.array([1.0, 0, 0, 0]), hh
     else:
         axis, rest = ((1, 0, 0), hy) if rng.random() < 0.5 else ((0, 1, 0), hx)
@@ -149,11 +150,11 @@ def sample_pose(rng, half):
     return quat, rest, stud_dir
 
 
-def render_one(rng, defect, size_px) -> np.ndarray:
-    size = list(SIZES)[rng.integers(len(SIZES))]
-    rgba = f"{fmt(COLORS[list(COLORS)[rng.integers(len(COLORS))]])} 1"
+def render_one(rng, defect, size_px, sizes=tuple(SIZES), colors=tuple(COLORS), studs_up_only=False) -> np.ndarray:
+    size = sizes[rng.integers(len(sizes))]
+    rgba = f"{fmt(COLORS[colors[rng.integers(len(colors))]])} 1"
     geoms, half = body_geoms(rng, size, rgba, defect)
-    quat, rest_z, stud_dir = sample_pose(rng, half)
+    quat, rest_z, stud_dir = sample_pose(rng, half, studs_up_only)
 
     model = mujoco.MjModel.from_xml_string(scene_xml(rng, geoms, quat, rest_z))
     data = mujoco.MjData(model)
@@ -185,6 +186,10 @@ def main() -> None:
     parser.add_argument("--per-defect", type=int, default=60)
     parser.add_argument("--size", type=int, default=256)
     parser.add_argument("--seed", type=int, default=0)
+    # Narrower sets: fewer kinds of "normal" for the model to learn.
+    parser.add_argument("--sizes", nargs="+", choices=SIZES, default=list(SIZES))
+    parser.add_argument("--colors", nargs="+", choices=COLORS, default=list(COLORS))
+    parser.add_argument("--studs-up", action="store_true", help="Only studs-up bricks")
     args = parser.parse_args()
 
     rng = np.random.default_rng(args.seed)
@@ -194,7 +199,7 @@ def main() -> None:
         (args.out / folder).mkdir(parents=True, exist_ok=True)
         prefix = defect or folder
         for i in range(count):
-            img = render_one(rng, defect, args.size)
+            img = render_one(rng, defect, args.size, args.sizes, args.colors, args.studs_up)
             cv2.imwrite(str(args.out / folder / f"{prefix}_{i:04d}.png"), cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
         print(f"{prefix}: {count}")
     print(f"Wrote {args.out}")

@@ -13,7 +13,8 @@ cameras      Anomalib    VLA policy  SO-101      OpenVINO on
 ## Planned pipeline
 
 ```text
-camera ─► Anomalib (good / defective) ─► choose instruction ─► VLA policy ─► SO-101
+PICK (ACT) ─► ROTATE (ACT) ⇄ INSPECT (Anomalib) ─► DECIDE (threshold) ─► PLACE (VLA, language instruction)
+ from the source plate      several views                                  onto the good / defective plate
 ```
 
 | Stage    | Tool                                                                                   | Runs on            |

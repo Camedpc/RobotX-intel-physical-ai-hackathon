@@ -9,24 +9,30 @@ creativity — 25 points each. Challenge docs: `docs/`.
 
 - Intel Core Ultra X9 388H laptop (Ubuntu 26.04; GPU/NPU user-space drivers are NOT preinstalled: `setup/setup_host.sh`) commands the
   robot and trains Anomalib on its iGPU (XPU). VLA/ACT policies train on Modal (NVIDIA, $100 credit each).
-- SO-101 leader + follower, wrist camera, RealSense D415 on a tall tripod (`overhead`, has depth),
-  a second depth camera on a mini tripod across the table (`side`), three plates (blue, orange, purple).
+- SO-101 leader + follower, wrist camera, two RealSense D415: tall tripod **in front of** the robot
+  (named `overhead` for historical reasons, has depth) and mini tripod at the robot's left beside the
+  blue plate (`side`, has depth). Plates: orange = source (bricks to inspect), blue = good, purple =
+  defective (roles set in `src/sim/layout.yaml`; change them there if the team decides otherwise).
 
 ## Pipeline (decided)
 
 ```
-loop:
+until the source plate is empty:
+  PICK     ACT: take any brick from the source plate, drop it on the inspection spot
   ROTATE   ACT policy tips the brick on the table          (imitation learning, small + fast)
   INSPECT  crop the brick, Anomalib score per view          (OpenVINO on NPU / iGPU)
   repeat ROTATE/INSPECT a fixed number of times; final orientation is not predictable
   DECIDE   threshold per camera; flag on 2 high views or 1 very high (limits false alarms)
-  PLACE    SmolVLA: "put the defective brick on the left red plate" (language-conditioned)
+  PLACE    SmolVLA: "put the defective brick on the purple plate" (language-conditioned)
 ```
 
-Why: rotation is one fixed skill, so ACT (fast, cheap to retrain) fits; the VLA is used only where the
-instruction changes. The orchestrator is hard-coded: the decision is a threshold, which is auditable.
-Fallback if SmolVLA ignores the instruction: two ACT place policies chosen by the orchestrator.
-Every step needs a timeout and a safe stop.
+Why: PICK and ROTATE are fixed skills with no instruction, so ACT (fast, cheap to retrain) fits; the
+VLA is used only where the instruction changes. PICK demos follow one rule (e.g. closest brick to the
+robot) so ACT doesn't average between bricks; ending on the inspection spot gives ROTATE a fixed start.
+The orchestrator is hard-coded: the decision is a threshold, which is auditable. It also checks
+"source plate empty" (colour/depth in the plate area, no learning) and a missed grasp (gripper closed
+fully → retry, max 2–3). Fallback if SmolVLA ignores the instruction: two ACT place policies chosen by
+the orchestrator. Every step needs a timeout and a safe stop.
 
 ## Code
 
@@ -35,9 +41,10 @@ Every step needs a timeout and a safe stop.
   FP32 + INT8), `infer.py` (camera or folder, per-defect summary, `--bench`, `--device CPU|GPU|NPU`).
   Install with `uv sync --extra xpu` (laptop) / `cu130` (NVIDIA) / `cpu`.
 - `src/sim/` — MuJoCo copy of the table for Physical AI Studio (`physicalai-mujoco-plugin~=0.6.1`):
-  `layout.yaml` → `make_scene.py` → scene; `lego_scene.py` registers it in the plugin (via a `.pth`),
-  randomizes bricks (random face up) on reset, adds `overhead`, `side`, `*_depth` cameras.
-  `run_sim.py` starts it or `--install-studio <backend venv>` adds it to Studio's scene list.
+  `layout.yaml` → `make_scene.py` → scene; `lego_scene.py` registers two scenes in the plugin (via a
+  `.pth`): `lego_table` (PICK: 1–5 bricks on the source plate) and `lego_table_rotate` (one brick on the
+  inspection spot), random face up on reset, and adds `overhead`, `side`, `*_depth` cameras.
+  `run_sim.py [--task rotate]` starts it or `--install-studio <backend venv>` adds both to Studio's scene list.
   `anomaly_data.py` renders synthetic brick images (5 sizes, 6 colours, 5 defect types) for Anomalib.
 
 ## Gotchas (learned the hard way)
@@ -64,12 +71,17 @@ Every step needs a timeout and a safe stop.
 - Don't train locally: the iGPU shares RAM and a 5-camera ACT run OOM'd the laptop. Use Modal (A10G).
 - The D415 can't measure closer than ~0.3 m: the side camera's lower image is empty until it moves back.
 - The sim plugin keeps scenes in private tables; `lego_scene.py` patches them and is pinned to 0.6.x.
+- Synthetic-only Anomalib is not usable: PatchCore flags 84-91% of good bricks on varied sets and still
+  57% (AUROC 0.74) on 2x2 red studs-up only (`anomaly_data.py --sizes/--colors/--studs-up`). PatchCore beats
+  PaDiM everywhere. Train the real detector on real crops from the fixed inspection cameras.
 - Policies trained only in sim won't transfer; mix sim + real episodes. Rotation transfers worst.
 
 ## Status (2026-12-05)
 
 - Done: station setup (drivers script, both arms set up + calibrated, teleop 30 Hz), Anomalib pipeline, synthetic data generator, sim scene with 5 camera streams, real depth bridge (5 cameras in Studio, ~29 fps), ACT trained on 29 rotate episodes (local 5 ep + Modal 15 ep).
-- Not yet: real image capture, threshold tuning, orchestrator,
+- Sim updated for the PICK step (source plate) and the new camera placement (front + side); camera
+  poses are estimated from a photo, not measured. Depth near/far kept as recorded (frozen).
+- Not yet: real image capture, threshold tuning, orchestrator, ACT for PICK,
   SmolVLA training (needs a 3-camera dataset), NPU/iGPU benchmarks on the laptop, wrist camera pose matched to the real one,
   `layout.yaml` measured on the real table.
 - Open question for organizers: is a VLA required, and what is the "Robotics AI Suite" in the rubric?

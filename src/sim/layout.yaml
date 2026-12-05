@@ -13,36 +13,49 @@ plates:                          # static; ~19 cm diameter, 1.8 cm rim
 plate_radius: 0.095
 plate_rim_height: 0.018
 
-# Reset spawns every brick at a random spot in this rectangle, random face up and random yaw.
+# Task flow: PICK one brick from the source plate → drop it on the inspection spot → ROTATE/INSPECT
+# there → PLACE it on the good or defective plate.
+source_plate: plate_orange       # holds the bricks waiting for inspection
+good_plate: plate_blue
+defective_plate: plate_purple
+inspection_spot: [0.16, 0.0]     # where PICK drops the brick and ROTATE works (between robot and source plate)
+
+# Scene "lego_table" (PICK): a random number of bricks dropped on the source plate, random spot,
+# random face up, random yaw; the other bricks are parked off the table.
+# Scene "lego_table_rotate" (ROTATE): one brick on the inspection spot, the rest on the source plate.
 spawn:
-  x: [0.13, 0.22]
-  y: [-0.10, 0.10]
-  min_separation: 0.06
-  random_face_up: true          # false = always studs up
+  count: [1, 5]                  # bricks on the source plate (min, max)
+  edge_margin: 0.03              # keep brick centres this far inside the plate rim
+  min_separation: 0.04
+  spot_jitter: 0.015             # rotate scene: random offset around the inspection spot
+  random_face_up: true           # false = always studs up
 
 # Duplo 2x2 bricks. defect: none | missing_stud | chipped_corner | scratch | crack | stain
 bricks:
   - {name: brick_blue,   rgba: [0.05, 0.35, 0.85, 1], defect: none}
   - {name: brick_red,    rgba: [0.85, 0.08, 0.08, 1], defect: missing_stud}
+  - {name: brick_green,  rgba: [0.10, 0.60, 0.20, 1], defect: none}
   - {name: brick_blue2,  rgba: [0.05, 0.35, 0.85, 1], defect: chipped_corner}
+  - {name: brick_red2,   rgba: [0.85, 0.08, 0.08, 1], defect: none}
 
 cameras:
   # Names should match the real cameras in Studio, so sim and real datasets line up.
-  overhead:                      # RealSense D415 on the tall tripod, right of the robot
-    pos: [0.18, -0.38, 0.62]
-    look_at: [0.24, 0.02, 0.0]
+  # Studio project names: overhead = D415 310423023489, side = D415 344223023468 (640x480@30).
+  overhead:                      # D415 on the tall tripod, now IN FRONT of the robot looking back at it
+    pos: [0.80, -0.20, 0.50]     # (name kept so it matches Studio's camera and recorded datasets)
+    look_at: [0.20, 0.0, 0.06]
     fovy: 42                     # D415 colour stream vertical FOV
     depth:                       # also stream "overhead_depth", aligned to the colour image
-      near: 0.45                 # metres mapped to the colour range; use the SAME values for the
-      far: 1.05                  #   real camera (see depth_color.py)
+      near: 0.45                 # metres mapped to the colour range; src/depth_bridge reads these too.
+      far: 1.05                  #   FROZEN: real datasets were recorded with them; changing them breaks those
       noise_std: 0.002           # D415-like noise at 1 m (grows with distance squared)
       edge_jump: 0.01            # depth steps bigger than this become holes, like stereo
-  side:                          # depth camera on the mini tripod, across the table
-    pos: [0.42, 0.42, 0.14]
-    look_at: [0.20, 0.0, 0.02]
-    fovy: 42                     # RealSense D4xx colour stream vertical FOV; check your model
+  side:                          # D415 on the mini tripod, at the robot's left (+y) beside the blue plate
+    pos: [0.36, 0.56, 0.22]
+    look_at: [0.20, -0.02, 0.03]
+    fovy: 42
     depth:                       # also stream "side_depth", aligned to the colour image
-      near: 0.20                 # it sits close to the work area and looks across it
+      near: 0.20                 # FROZEN like overhead's (D415 can't measure closer than ~0.3 m anyway)
       far: 0.90                  # beyond this (the room behind the table) shows as black
       noise_std: 0.002
       edge_jump: 0.01

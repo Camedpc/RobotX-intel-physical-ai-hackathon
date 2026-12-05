@@ -64,9 +64,9 @@ def brick_xml(brick: dict, index: int) -> str:
     rgba = fmt(brick["rgba"])
     solid = f'rgba="{rgba}" friction="{BRICK_FRICTION}"'
     h, hh = BRICK_HALF, BRICK_HALF_H
-    # Parked off to the side; the reset places it in the spawn area.
+    # Parked off the table, out of every camera view; the reset places the bricks it uses.
     lines = [
-        f'    <body name="{name}" pos="{-0.3 - 0.05 * index:.3f} 0.4 {hh:.4f}">',
+        f'    <body name="{name}" pos="{-0.3 - 0.05 * index:.3f} 1.5 {hh:.4f}">',
         f'      <joint type="free" name="{name}:joint"/>',
     ]
 

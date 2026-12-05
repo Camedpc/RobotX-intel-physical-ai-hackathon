@@ -28,6 +28,8 @@ FACE_UP_QUATS = (
 )
 DROP_Z = 0.025
 """Spawn height above the table; any face-up orientation clears it and settles in a few steps."""
+PLATE_TOP = 0.003
+"""Height of the plate base, which make_scene.py builds 3 mm thick."""
 
 
 def _quat_mul(a, b) -> np.ndarray:
@@ -52,33 +54,64 @@ def _paint_robot_white(model) -> None:
         rgba[yellow] = ROBOT_WHITE
 
 
-def _sample_positions(rng, count, spawn) -> list[tuple[float, float]]:
-    (x0, x1), (y0, y1), sep = spawn["x"], spawn["y"], spawn["min_separation"]
+def _sample_on_plate(rng, count, centre, radius, sep) -> list[tuple[float, float]]:
+    """*count* points inside a circle, at least *sep* apart."""
     for _ in range(1000):
-        pts = [(rng.uniform(x0, x1), rng.uniform(y0, y1)) for _ in range(count)]
-        if all(np.hypot(a[0] - b[0], a[1] - b[1]) >= sep for i, a in enumerate(pts) for b in pts[i + 1 :]):
+        r = radius * np.sqrt(rng.uniform(0, 1, count))
+        a = rng.uniform(0, 2 * np.pi, count)
+        pts = list(zip(centre[0] + r * np.cos(a), centre[1] + r * np.sin(a), strict=True))
+        if all(np.hypot(p[0] - q[0], p[1] - q[1]) >= sep for i, p in enumerate(pts) for q in pts[i + 1 :]):
             return pts
-    raise RuntimeError("Spawn area too small for the bricks; enlarge spawn.x/y or lower min_separation")
+    raise RuntimeError("Source plate too small for the bricks; lower spawn.count, edge_margin or min_separation")
 
 
-def make_reset(layout: dict):
+def make_reset(layout: dict, task: str):
+    """Reset for *task*: "pick" (bricks on the source plate) or "rotate" (one on the inspection spot)."""
     names = [f"{b['name']}:joint" for b in layout["bricks"]]
     spawn = layout["spawn"]
+    plates = {p["name"]: p["pos"] for p in layout["plates"]}
+    source = plates[layout["source_plate"]]
+    radius = layout["plate_radius"] - spawn["edge_margin"]
+    spot = layout["inspection_spot"]
+
+    def place(model, data, rng, name, x, y, z) -> None:
+        face = FACE_UP_QUATS[rng.integers(len(FACE_UP_QUATS))] if spawn["random_face_up"] else FACE_UP_QUATS[0]
+        yaw = rng.uniform(0, 2 * np.pi)
+        quat = _quat_mul((np.cos(yaw / 2), 0.0, 0.0, np.sin(yaw / 2)), face)
+        joint = model.joint(name)
+        data.qpos[joint.qposadr[0] : joint.qposadr[0] + 7] = [x, y, z, *quat]
+        data.qvel[joint.dofadr[0] : joint.dofadr[0] + 6] = 0.0
 
     def reset(model, data, rng) -> None:
         import mujoco
 
         _paint_robot_white(model)
-        for name, (x, y) in zip(names, _sample_positions(rng, len(names), spawn), strict=True):
-            face = FACE_UP_QUATS[rng.integers(len(FACE_UP_QUATS))] if spawn["random_face_up"] else FACE_UP_QUATS[0]
-            yaw = rng.uniform(0, 2 * np.pi)
-            quat = _quat_mul((np.cos(yaw / 2), 0.0, 0.0, np.sin(yaw / 2)), face)
-            joint = model.joint(name)
-            data.qpos[joint.qposadr[0] : joint.qposadr[0] + 7] = [x, y, DROP_Z, *quat]
+        order = rng.permutation(len(names))
+        lo, hi = spawn["count"]
+        on_plate = int(rng.integers(lo, min(hi, len(names)) + 1))
+        if task == "rotate":
+            j = spawn["spot_jitter"]
+            place(model, data, rng, names[order[0]], spot[0] + rng.uniform(-j, j), spot[1] + rng.uniform(-j, j), DROP_Z)
+            order = order[1:]
+            on_plate = min(on_plate, len(order))
+        pts = _sample_on_plate(rng, on_plate, source, radius, spawn["min_separation"])
+        for i, (x, y) in zip(order, pts):
+            place(model, data, rng, names[i], x, y, PLATE_TOP + DROP_Z)
+        for i in order[on_plate:]:  # park unused bricks off the table, where make_scene put them
+            joint = model.joint(names[i])
+            adr = joint.qposadr[0]
+            data.qpos[adr : adr + 7] = model.qpos0[adr : adr + 7]
             data.qvel[joint.dofadr[0] : joint.dofadr[0] + 6] = 0.0
         mujoco.mj_forward(model, data)
 
     return reset
+
+
+SCENES = {
+    # scene id: (task, display name, description)
+    SCENE_ID: ("pick", "Lego table", "Bricks on the source plate: pick one and drop it on the inspection spot"),
+    f"{SCENE_ID}_rotate": ("rotate", "Lego table (rotate)", "One brick on the inspection spot, random face up"),
+}
 
 
 def register() -> None:
@@ -87,17 +120,18 @@ def register() -> None:
     if SCENE_ID in reg._SCENES or not SCENE_XML.exists():
         return
     layout = yaml.safe_load(LAYOUT.read_text())
-    reg._SCENES[SCENE_ID] = reg.SceneConfig(
-        scene_id=SCENE_ID,
-        display_name="Lego table",
-        description="Our hackathon table: Duplo bricks and three plates",
-        # An absolute path: the registry joins it onto its own folder, which keeps it as is.
-        scene_xml_relpath=str(SCENE_XML),
-        free_joints=tuple(f"{b['name']}:joint" for b in layout["bricks"]),
-        robots=("so101",),
-        arm_counts=(1,),
-    )
-    reg._RESET_FUNCTIONS[SCENE_ID] = lambda _scene, _profile, _arms, _roots: make_reset(layout)
+    for scene_id, (task, display_name, description) in SCENES.items():
+        reg._SCENES[scene_id] = reg.SceneConfig(
+            scene_id=scene_id,
+            display_name=display_name,
+            description=description,
+            # An absolute path: the registry joins it onto its own folder, which keeps it as is.
+            scene_xml_relpath=str(SCENE_XML),
+            free_joints=tuple(f"{b['name']}:joint" for b in layout["bricks"]),
+            robots=("so101",),
+            arm_counts=(1,),
+        )
+        reg._RESET_FUNCTIONS[scene_id] = lambda _s, _p, _a, _r, task=task: make_reset(layout, task)
 
     # The plugin streams only the robot's cameras plus "overview"/"chase"; add our scene cameras.
     from physicalai_mujoco_plugin import robot
