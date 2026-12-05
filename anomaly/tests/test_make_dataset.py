@@ -132,7 +132,7 @@ class MakeDataset(unittest.TestCase):
                 {"key": "cube:1", "state": "visible", "seen": True, "c": [320, 180], "area": 4000}]}))
         (self.tmp / "rec_tracks.jsonl").write_text("\n".join(lines))
         out, m = self.run_tool(v, "--key", "cube:1", "--tracks", str(self.tmp / "rec_tracks.jsonl"),
-                               "--block-s", "100")
+                               "--block-s", "100", "--crop", "loose")
         self.assertGreater(m["totals"]["good"], 30)  # odd frames matched to the neighbouring update
         self.assertEqual(m["videos"][0]["no_cube"], 0)
 
@@ -156,6 +156,47 @@ class MakeDataset(unittest.TestCase):
         synth_video(v, seconds=8, size=300)
         _, m = self.run_tool(v, "--colour", "green", "--keep-edge")
         self.assertTrue(any("not a small cube" in w for w in m["videos"][0]["warnings"]))
+
+    def test_tight_crop_hides_a_white_gripper_touching_the_brick(self):
+        v = self.tmp / "grip.mp4"
+        vw = cv2.VideoWriter(str(v), cv2.VideoWriter_fourcc(*"mp4v"), FPS, (W, H))
+        for i in range(12 * FPS):
+            f = np.full((H, W, 3), 225, np.uint8)
+            cv2.rectangle(f, (300, 160), (380, 230), (40, 160, 40), -1)            # the brick
+            cv2.circle(f, (330, 190), 8, (250, 250, 250), -1)                       # glare spot inside it
+            cv2.rectangle(f, (380, 150), (460, 240), (245, 245, 245), -1)           # white gripper at its edge
+            cv2.rectangle(f, (100, 40), (200, 120), (40, 160, 40), -1)              # another green thing elsewhere
+            vw.write(f)
+        vw.release()
+        out, m = self.run_tool(v, "--colour", "green", "--roi", "0.3", "0.3", "0.9", "1.0", "--block-s", "100")
+        img = cv2.imread(str(next((out / "good").glob("*.png"))))
+        self.assertEqual(img.shape, (224, 224, 3))
+        bg = np.all(img == 127, axis=2)
+        self.assertGreater(bg.mean(), 0.02)                      # background really painted out
+        white = np.all(img > 235, axis=2)
+        self.assertGreater(white.sum(), 50)                      # glare spot kept
+        self.assertLess(white.sum(), 0.1 * 224 * 224)            # but not the gripper
+        ys, xs = np.nonzero(~bg)
+        self.assertGreater(xs.max() - xs.min(), 224 * 0.85)      # tight
+
+    def test_tracks_mode_tight_crop_reads_hue_from_frame(self):
+        v = self.tmp / "rec_raw.mp4"
+        synth_video(v, seconds=12)
+        lines = []
+        for n in range(0, 12 * FPS, 2):  # the tracker follows the real cube (same motion as synth_video)
+            t = n / FPS
+            lines.append(json.dumps({"video_t": t, "tracks": [{"key": "cube:1", "state": "visible", "seen": True,
+                "c": [100 + (W - 260) * (t / 12) + 30, H / 2 + 40 * np.sin(t) + 24], "area": 2880}]}))
+        (self.tmp / "rec_tracks.jsonl").write_text("\n".join(lines))
+        out, m = self.run_tool(v, "--key", "cube:1", "--tracks", str(self.tmp / "rec_tracks.jsonl"), "--block-s", "100")
+        self.assertGreater(m["totals"]["good"], 30)
+
+    def test_loose_mode_still_available(self):
+        v = self.tmp / "g.mp4"
+        synth_video(v)
+        out, _ = self.run_tool(v, "--colour", "green", "--crop", "loose")
+        img = cv2.imread(str(next((out / "good").glob("*.png"))))
+        self.assertFalse(np.all(img == 127, axis=2).any())
 
     def test_crop_square_keeps_framing_at_border(self):
         f = np.zeros((100, 100, 3), np.uint8)

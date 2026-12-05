@@ -23,11 +23,18 @@ import torch  # noqa: E402
 from anomalib.engine import Engine  # noqa: E402
 from anomalib.models import Padim, Patchcore  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).parent))
+from cube_crop import zone_for_crop, zone_score  # noqa: E402
+
 MODELS = {"padim": Padim, "patchcore": Patchcore}
 
 
-def score_folder(engine: Engine, model, ckpt: Path, folder: Path) -> list[dict]:
-    """Return one dict per image: path, score, label, anomaly map (H x W float)."""
+def score_folder(engine: Engine, model, ckpt: Path, folder: Path, zone_frac: float = 0.3) -> list[dict]:
+    """Return one dict per image: path, score (whole image), zone (centre-zone score), label, anomaly map (H x W).
+
+    `zone` is the highest anomaly-map value inside the centre of the brick (see cube_crop.zone_for_crop); for old
+    loose crops without a grey background it equals `score`'s map maximum over the whole image.
+    """
     batches = engine.predict(model=model, ckpt_path=ckpt, data_path=folder)
     rows = []
     for b in batches or []:
@@ -35,7 +42,12 @@ def score_folder(engine: Engine, model, ckpt: Path, folder: Path) -> list[dict]:
         labels = b.pred_label.flatten().tolist()
         for i, path in enumerate(b.image_path):
             amap = b.anomaly_map[i].squeeze().cpu().numpy() if b.anomaly_map is not None else None
-            rows.append({"path": Path(path), "score": scores[i], "label": bool(labels[i]), "map": amap})
+            zone = None
+            if amap is not None and zone_frac > 0:
+                img = cv2.imread(str(path))
+                zone = zone_for_crop(img, zone_frac) if img is not None else None
+            rows.append({"path": Path(path), "score": scores[i], "label": bool(labels[i]), "map": amap,
+                         "zone": zone_score(amap, zone) if amap is not None else scores[i]})
     return rows
 
 
@@ -59,44 +71,50 @@ def main() -> None:
     ap.add_argument("--images", nargs="+", required=True, help="folders (or files) of crops to score")
     ap.add_argument("--out", default="outputs", help="where heatmap overlays are written")
     ap.add_argument("--accelerator", default="cpu")
+    ap.add_argument("--backbone", default=None, help="must match the --backbone used in train.py (omit for the default)")
     ap.add_argument("--no-overlays", action="store_true")
+    ap.add_argument("--zone-frac", type=float, default=0.3,
+                    help="decide on the anomaly map inside the brick centre only: pixels at least this fraction of the "
+                         "maximum distance from the silhouette edge (0 = whole image; ignored for old loose crops)")
     args = ap.parse_args()
 
-    model = MODELS[args.model]()
+    model = MODELS[args.model](**({"backbone": args.backbone} if args.backbone else {}))
     engine = Engine(accelerator=args.accelerator, logger=False, enable_progress_bar=False, default_root_dir=args.out)
     ckpt = Path(args.ckpt)
 
     results: dict[str, list[dict]] = {}
     for f in map(Path, args.images):
-        results[f.name or f.stem] = score_folder(engine, model, ckpt, f)
+        results[f.name or f.stem] = score_folder(engine, model, ckpt, f, args.zone_frac)
 
     # one shared colour scale so overlays are comparable across folders
-    all_scores = [r["score"] for rows in results.values() for r in rows]
-    vmax = max((float(np.max(r["map"])) for rows in results.values() for r in rows if r["map"] is not None), default=1.0)
+        vmax = max((float(np.max(r["map"])) for rows in results.values() for r in rows if r["map"] is not None), default=1.0)
 
-    print(f"\n{'folder':<14}{'n':>5}{'min':>8}{'mean':>8}{'max':>8}{'flagged':>10}")
+    print(f"\n{'folder':<14}{'n':>5}{'whole mean':>12}{'zone min':>10}{'zone mean':>11}{'zone max':>10}{'flagged':>10}")
     for name, rows in results.items():
-        s = [r["score"] for r in rows]
+        w = [r["score"] for r in rows]
+        z = [r["zone"] for r in rows]
         flagged = sum(r["label"] for r in rows)
-        print(f"{name:<14}{len(s):>5}{min(s):>8.3f}{np.mean(s):>8.3f}{max(s):>8.3f}{f'{flagged}/{len(s)}':>10}")
+        print(f"{name:<14}{len(z):>5}{np.mean(w):>12.3f}{min(z):>10.3f}{np.mean(z):>11.3f}{max(z):>10.3f}{f'{flagged}/{len(z)}':>10}")
         if not args.no_overlays:
             d = Path(args.out) / name
             d.mkdir(parents=True, exist_ok=True)
             for r in rows:
                 img = cv2.imread(str(r["path"]))
                 if img is not None and r["map"] is not None:
-                    cv2.imwrite(str(d / f"{r['score']:.3f}_{r['path'].stem}.png"), overlay(img, r["map"], vmax))
+                    cv2.imwrite(str(d / f"{r['zone']:.3f}_{r['path'].stem}.png"), overlay(img, r["map"], vmax))
 
     names = list(results)
     if len(names) >= 2:
-        good = [r["score"] for r in results[names[0]]]
-        bad = [r["score"] for n in names[1:] for r in results[n]]
-        print(f"\nAUROC of '{names[0]}' (good) vs the rest (defective): {auroc(good, bad):.3f}  (0.5 = chance, 1.0 = perfect)")
-        thr = (np.percentile(good, 95) + 0)  # threshold that flags only 5% of good crops
-        print(f"threshold at 95th percentile of good scores = {thr:.3f} -> catches "
-              f"{np.mean(np.array(bad) > thr):.0%} of defective")
+        bad_rows = [r for n in names[1:] for r in results[n]]
+        print(f"\nfirst folder '{names[0]}' = good, the rest = defective   (AUROC: 0.5 = chance, 1.0 = perfect)")
+        for label, key in (("whole image", "score"), ("centre zone ", "zone")):
+            good = [r[key] for r in results[names[0]]]
+            bad = [r[key] for r in bad_rows]
+            thr = float(np.percentile(good, 95))  # flags only 5% of good crops
+            print(f"  {label}: AUROC {auroc(good, bad):.3f}   threshold at 95th pct of good = {thr:.3f} "
+                  f"-> catches {np.mean(np.array(bad) > thr):.0%} of defective")
     if not args.no_overlays:
-        print(f"overlays -> {args.out}/<folder>/  (file names start with the score)")
+        print(f"overlays -> {args.out}/<folder>/  (file names start with the centre-zone score)")
 
 
 if __name__ == "__main__":

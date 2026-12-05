@@ -41,9 +41,10 @@ Developed with anomalib 2.8.0 / torch 2.15 on macOS (CPU); the hackathon laptop 
 | script | what it does |
 | --- | --- |
 | [`scripts/make_dataset.py`](docs/make_dataset.md) | **video -> dataset.** Finds the cube by colour (or from a perception tracker id), cuts consistent square crops, drops missing / half-hidden / blurred / duplicate frames, splits whole time blocks into `good/` and `test_good/`, writes `manifest.json` and `preview.jpg`. Also holds `crop_square`, the crop recipe to reuse at inference |
-| `scripts/make_fake_defects.py` | adds a synthetic dot / glare / missing chunk / wrong-colour stain / scratch to each `test_good/` crop -> `defect/` (smoke test only) |
+| `scripts/cube_crop.py` | **cube-only crops (v2).** Segments the brick by colour, fills glare holes inside it, crops tight and paints everything else (table, gripper, hand, bowls) one grey. Also the centre-zone mask and `zone_score` used for decisions. Import it at inference too |
+| `scripts/make_fake_defects.py` | adds a synthetic dot / glare / missing chunk / wrong-colour stain / scratch to each `test_good/` crop -> `defect/` (smoke test only). On tight crops the flaw lands near the centre of the brick and never on the grey background |
 | `scripts/train.py` | `Folder` datamodule + `Padim` or `Patchcore`, `Engine.fit`, evaluates, saves `model.ckpt`; `--export-openvino` also writes `model.xml` |
-| `scripts/score.py` | `Engine.predict` over folders; per-folder score table, AUROC, heatmap overlays |
+| `scripts/score.py` | `Engine.predict` over folders; per-folder table, AUROC for the whole image and for the **centre zone**, heatmap overlays |
 | `scripts/montage.py` | one picture from the overlays: score histogram, best/worst good crops, caught/missed defects |
 
 `data/`, `runs/`, `outputs/` and `.venv/` are generated (git-ignored). Tests: `.venv/bin/python -m unittest discover -s tests`.
@@ -64,11 +65,45 @@ Developed with anomalib 2.8.0 / torch 2.15 on macOS (CPU); the hackathon laptop 
 - `--colour auto` on the other recordings picked a **bowl** (largest coloured object) and the tool warned about it. Scenes with
   bowls or several cubes need `--colour` + `--roi`, or the perception tracker (`--key`).
 
+## v2: cube-only crops and centre-zone score
+
+`make_dataset.py` now defaults to `--crop tight`; `--crop loose` is the old recipe. Why: the old crop was about half
+background, and a white gripper next to the brick looks like glare to the model.
+
+Synthetic check (`green brick + white gripper hugging a side`, PaDiM, trained on videos where the gripper was never
+on the top side, then scored on a video where it is): **loose crops flagged 80/80 normal crops** (score 0.52-0.70 vs
+0.16-0.28 for normal test crops); **tight crops flagged 0/80** (0.25-0.31, same as normal), while 55/56 fake defects were
+still caught. This is a synthetic scene, so it shows the mechanism, not the real accuracy.
+
+- The brick's shape is known, so its silhouette is **inferred**: convex hull of the colour mask (`hull_fill`, `--no-hull`
+  to turn off). Dark regions (hollow underside, shaded faces) are included; pale unsaturated pixels (table, white arm) in the
+  hull corners are not. Dark pixels of the brick's hue are also recovered next to the bright part (`dark_val`, `dark_sat`).
+  Frames where the raw colour mask is very ragged (brick mostly lost in shadow) are dropped (`--min-solidity`).
+- Glare or a mark inside the brick is kept (holes enclosed by brick colour are filled); the gripper at the brick edge is not.
+- `score.py` decides on the anomaly map inside the **centre zone** of the brick (`--zone-frac 0.3`, 0 = whole image), because
+  silhouette edges are noisy and marks are made near the centre of a side. Old loose datasets are scored on the whole image.
+- Not done yet (needs real footage): rotating crops to a canonical orientation, physical-scale (depth) sizing, per-face models,
+  aggregating scores over frames of one track id.
+
+### Real recording `rec_20261205_073035` (one green Duplo 2x2, later a 2x4, black-gloved hand)
+
+PaDiM / resnet18 / fake defects at brick centres / held-out time blocks (about 70-90 crops, so +-0.04 is noise):
+
+| crops | scoring | AUROC | note |
+| --- | --- | --- | --- |
+| loose (old) | whole image | 0.81 | |
+| tight, no hull | whole image / centre zone | 0.76 / 0.91 | hollow underside left as a hole -> false alarms |
+| tight + hull | whole image / centre zone | 0.78 / 0.87 | hollow-underside false alarms gone; remaining ones are rare standing 2x4 views |
+
+The centre-zone score is what makes tight crops pay off. Soft glare patches are still the hardest fake defect.
+PaDiM with `wide_resnet50_2` did not finish in 15 min on the Mac CPU; PatchCore was not run (use the Intel laptop).
+
 ## Limits
 
 - Fake defects are only a smoke test. Real defects are announced at kickoff; put real defective crops into `data/<name>/defect/`
   (delete `fake_*.png`) and re-run `train.py` / `score.py`.
-- Crops are sized from the blob area (`--pad`), not a tight bounding box. Use the same recipe (`crop_square`) at training and inference.
+- Use the same crop recipe (`cube_mask` + `tight_crop`, or `crop_square` for loose) at training and inference.
+- A glare spot that touches the brick's silhouette (not enclosed) is cut out of the colour mask, so it is partly hidden.
 - One model per colour vs one for all colours is untested (only green so far).
 - Anomalib's default threshold comes from a validation split built from the held-out set, so it is slightly optimistic. Choose
   the threshold on data from the real station.

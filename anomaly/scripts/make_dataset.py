@@ -32,11 +32,15 @@ from __future__ import annotations
 import argparse
 import json
 import statistics
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cube_crop import cube_mask, estimate_hue, hull_fill, solidity, tight_crop  # noqa: E402
 
 # OpenCV hue is 0-179. (hue, tolerance); red wraps around 0 and is handled in `colour_mask`.
 COLOURS = {
@@ -163,15 +167,15 @@ def sharpness(crop: np.ndarray) -> float:
     return float(cv2.Laplacian(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
 
 
-def read_tracks(path: Path, key: str) -> dict[int, tuple[float, float, float]]:
-    """video time in ms -> (cx, cy, area), for updates where the tracker truly sees `key` (not a prediction)."""
-    out: dict[int, tuple[float, float, float]] = {}
+def read_tracks(path: Path, key: str) -> dict[int, tuple[float, float, float, float | None]]:
+    """video time in ms -> (cx, cy, area, hue), for updates where the tracker truly sees `key` (not a prediction)."""
+    out: dict[int, tuple[float, float, float, float | None]] = {}
     with path.open() as f:
         for line in f:
             d = json.loads(line)
             for t in d["tracks"]:
                 if t["key"] == key and t["seen"] and t["state"] == "visible":
-                    out[round(d["video_t"] * 1000)] = (t["c"][0], t["c"][1], t["area"])
+                    out[round(d["video_t"] * 1000)] = (t["c"][0], t["c"][1], t["area"], t.get("hue"))
     return out
 
 
@@ -183,7 +187,7 @@ def collect(video: Path, det: Detector | None, tracks: dict | None, args) -> tup
     n_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     step = max(1, round(fps / args.sample_fps))
     frame_px = cap.get(cv2.CAP_PROP_FRAME_WIDTH) * cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
-    stats = {"frames": n_frames, "fps": round(fps, 2), "frame_px": int(frame_px), "looked_at": 0, "no_cube": 0, "at_edge": 0}
+    stats = {"frames": n_frames, "fps": round(fps, 2), "frame_px": int(frame_px), "looked_at": 0, "no_cube": 0, "no_mask": 0, "ragged": 0, "at_edge": 0}
 
     # the tracker may run slower than the video (e.g. every 2nd frame): match the nearest update within 1 frame
     track_by_frame = {round(t_ms / 1000 * fps): v for t_ms, v in tracks.items()} if tracks is not None else None
@@ -206,8 +210,10 @@ def collect(video: Path, det: Detector | None, tracks: dict | None, args) -> tup
         if not ok:
             break
         stats["looked_at"] += 1
+        hue = tol = min_sat = None
         if track_by_frame is not None:
-            cx, cy, area = track_by_frame[near]
+            cx, cy, area, hue = track_by_frame[near]
+            tol, min_sat = (args.hue_tol if args.hue_tol is not None else 14.0), args.min_sat
         else:
             hit = det.find(frame)
             if hit is None:
@@ -217,7 +223,29 @@ def collect(video: Path, det: Detector | None, tracks: dict | None, args) -> tup
             if edge and not args.keep_edge:
                 stats["at_edge"] += 1
                 continue
-        crop = crop_square(frame, cx, cy, area, args.pad, args.size)
+            hue, tol, min_sat = det.hue, det.tol, det.min_sat
+        if args.crop == "tight":
+            if hue is None:  # tracks file without colour: read it off the frame at the tracked position
+                hue = estimate_hue(frame, cx, cy, area, min_sat or 90)
+                if hue is None:
+                    stats["no_mask"] += 1
+                    continue
+            mask = cube_mask(frame, cx, cy, area, hue, tol, min_sat)
+            if mask is None:
+                stats["no_mask"] += 1
+                continue
+            if not args.keep_edge and (mask[0].any() or mask[-1].any() or mask[:, 0].any() or mask[:, -1].any()):
+                stats["at_edge"] += 1
+                continue
+            if args.min_solidity > 0 and solidity(mask) < args.min_solidity:
+                stats["ragged"] += 1  # mask eaten into by a glove / deep shadow: the crop would be misleading
+                continue
+            if not args.no_hull:
+                mask = hull_fill(mask, frame=frame)  # the brick's shape is known: include its dark interior / missed pixels
+            crop, _ = tight_crop(frame, mask, args.size, args.margin)
+            area = float(mask.sum())  # real brick area: a gripper covering part of it shows up as an area outlier
+        else:
+            crop = crop_square(frame, cx, cy, area, args.pad, args.size)
         cands.append(Candidate(idx / fps, cx, cy, area, crop, sharpness(crop)))
     cap.release()
     return cands, stats
@@ -295,7 +323,15 @@ def main(argv: list[str] | None = None) -> dict:
     ap.add_argument("--tracks", nargs="*", default=None, help="perception <rec>_tracks.jsonl per video (needs --key)")
     ap.add_argument("--key", default=None, help="perception track id to follow, e.g. cube:1 (enables tracks mode)")
     ap.add_argument("--size", type=int, default=224, help="crop side in px (default 224)")
-    ap.add_argument("--pad", type=float, default=2.2, help="crop side = pad * sqrt(cube blob area) (default 2.2)")
+    ap.add_argument("--crop", choices=["tight", "loose"], default="tight",
+                    help="tight: crop around the brick only, everything else painted grey (default). "
+                         "loose: the old square of --pad x sqrt(blob area) with the background left in")
+    ap.add_argument("--margin", type=float, default=0.06, help="tight crop: extra border around the brick, fraction of its size (default 0.06)")
+    ap.add_argument("--min-solidity", type=float, default=0.75,
+                    help="tight crop: drop frames whose raw colour mask is less convex than this (brick mostly lost in shadow; 0=off)")
+    ap.add_argument("--no-hull", action="store_true",
+                    help="tight crop: do not infer the brick silhouette as the convex hull of the colour mask")
+    ap.add_argument("--pad", type=float, default=2.2, help="loose crop: side = pad * sqrt(cube blob area) (default 2.2)")
     ap.add_argument("--sample-fps", type=float, default=6.0, help="frames looked at per second of video (default 6)")
     ap.add_argument("--min-area", type=float, default=0.45, help="drop blobs smaller than this x the median area: half-hidden cube (default 0.45)")
     ap.add_argument("--max-area", type=float, default=2.2, help="drop blobs bigger than this x the median area: merged with something (default 2.2)")
@@ -361,7 +397,7 @@ def main(argv: list[str] | None = None) -> dict:
         if det:
             info["hue"], info["hue_tol"] = det.hue, det.tol
         manifest["videos"].append(info)
-        print(f"  looked at {stats['looked_at']} frames: no cube {stats['no_cube']}, at edge {stats['at_edge']}, "
+        print(f"  looked at {stats['looked_at']} frames: no cube {stats['no_cube']}, no mask {stats['no_mask']}, ragged {stats['ragged']}, at edge {stats['at_edge']}, "
               f"area outliers {rej['area_outlier']}, blurred {rej['blurred']}, duplicates {rej['duplicate']}")
         print(f"  kept {counts['good']} train + {counts['test_good']} held-out crops")
         for w in warn:
@@ -375,7 +411,8 @@ def main(argv: list[str] | None = None) -> dict:
 
     print(f"\ndataset: {out}   good/ {len(list((out / 'good').glob('*.png')))}   "
           f"test_good/ {len(list((out / 'test_good').glob('*.png')))}")
-    print(f"LOOK AT {out / 'preview.jpg'}: the cube should be centred and fill about half of each crop.")
+    print(f"LOOK AT {out / 'preview.jpg'}: " + ("only the brick should be visible, on grey, with no gripper or hand pixels."
+          if args.crop == "tight" else "the cube should be centred and fill about half of each crop."))
     if total["good"] < 100:
         print(f"warning: only {total['good']} training crops; PaDiM/PatchCore want ~100+ covering every pose you will meet.")
     if total["test_good"] == 0 and args.test_every > 0:

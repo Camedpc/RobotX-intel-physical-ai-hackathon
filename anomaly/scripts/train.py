@@ -35,6 +35,9 @@ def main() -> None:
     ap.add_argument("--out", default="runs", help="where checkpoints / exports go")
     ap.add_argument("--accelerator", default="cpu", help="cpu | xpu (Intel GPU, on the hackathon laptop) | mps | auto")
     ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--backbone", default=None, help="feature extractor, e.g. resnet18 | wide_resnet50_2 (model default if omitted)")
+    ap.add_argument("--coreset", type=float, default=None, help="PatchCore: fraction of patches kept in the memory bank (default 0.1)")
+    ap.add_argument("--tag", default="", help="suffix for the run folder, e.g. wrn50")
     ap.add_argument("--export-openvino", action="store_true", help="also export model.xml for the OpenVINO inferencer")
     args = ap.parse_args()
 
@@ -54,14 +57,21 @@ def main() -> None:
         num_workers=0,  # avoids multiprocessing trouble on macOS
         seed=0,
     )
-    model = MODELS[args.model]()
+    kw = {}
+    if args.backbone:
+        kw["backbone"] = args.backbone
+    if args.coreset is not None:
+        if args.model != "patchcore":
+            raise SystemExit("--coreset is only for --model patchcore")
+        kw["coreset_sampling_ratio"] = args.coreset
+    model = MODELS[args.model](**kw)
     engine = Engine(accelerator=args.accelerator, default_root_dir=args.out, logger=False, enable_progress_bar=True)
 
     engine.fit(model=model, datamodule=dm)
     print("\n=== evaluation on held-out good + defect ===")
     engine.test(model=model, datamodule=dm)
 
-    run = Path(args.out) / f"{data.name}_{args.model}"
+    run = Path(args.out) / f"{data.name}_{args.model}{'_' + args.tag if args.tag else ''}"
     run.mkdir(parents=True, exist_ok=True)
     ckpt = run / "model.ckpt"
     engine.trainer.save_checkpoint(ckpt)

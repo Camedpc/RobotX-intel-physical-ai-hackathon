@@ -39,8 +39,11 @@ Anomalib learns what "normal" looks like from these crops, so **the video must s
 
 1. **Finds the cube** in about 6 frames per second (`--sample-fps`): pixels of the chosen colour (HSV hue, saturation
    above `--min-sat`), cleaned up, largest blob wins. `--colour auto` takes the most common saturated hue in the video.
-2. **Cuts a square crop** centred on the blob, side = `--pad` (2.2) x sqrt(blob area), resized to `--size` (224) px.
-   The frame is edge-padded, so a cube near the border keeps the same framing.
+2. **Cuts the crop.** Default `--crop tight` (see `cube_crop.py`): segments the brick by colour in a window around the
+   blob, fills holes enclosed by the brick (glare spots, marks), crops to its bounding box plus `--margin` (6 %), resizes to
+   `--size` (224) px and paints **everything outside the brick grey (127)**. The white gripper, a hand, the table and bowls
+   never reach the model. `--crop loose` is the old square of `--pad` (2.2) x sqrt(blob area) with the background left in.
+   Frames where the brick touches the border, or has no mask, are dropped (`no mask` in the printout).
 3. **Rejects bad frames**, counted in the printout and in `manifest.json`:
    - `no cube` - nothing of that colour; `at edge` - the blob touches the frame border (cut off);
    - `area outliers` - much smaller than usual (half hidden by a hand) or much larger (merged with something);
@@ -83,7 +86,8 @@ that nearly always means it locked onto a bowl or the table.
 
 ## 5. Check the result, then train
 
-1. Open `preview.jpg`: the cube should be centred and fill about half of each crop, with no bowls or unrelated objects.
+1. Open `preview.jpg`: only the brick should be visible, on grey, filling the crop; no gripper, hand or bowl pixels. If a
+   white arm part is still inside the brick outline, the colour mask is too loose (raise `--min-sat`).
 2. Check the counts: aim for **100+ training crops** that cover all poses. Fewer -> film more, or lower `--min-diff`.
 3. Train and score:
 
@@ -105,12 +109,17 @@ colour order) scores become meaningless. `crop_square` in `make_dataset.py` is t
 
 ```python
 import sys; sys.path.insert(0, "anomaly/scripts")
-from make_dataset import crop_square, Detector, COLOURS
+from make_dataset import Detector, COLOURS
+from cube_crop import cube_mask, tight_crop, zone_for_crop, zone_score
 
 det = Detector(*COLOURS["green"])
 hit = det.find(frame_bgr)                      # (cx, cy, area, touches_border) or None
 if hit:
-    crop = crop_square(frame_bgr, hit[0], hit[1], hit[2], pad=2.2, size=224)   # use the dataset's pad / size
+    mask = cube_mask(frame_bgr, hit[0], hit[1], hit[2], det.hue, det.tol, det.min_sat)
+    if mask is not None:
+        crop, _ = tight_crop(frame_bgr, mask, size=224, margin=0.06)   # use the dataset's size / margin
+        # ... run the model on `crop` -> anomaly map `amap`, then decide on the centre zone only:
+        score = zone_score(amap, zone_for_crop(crop, 0.3))
 ```
 
 The settings used for a dataset are in its `manifest.json`. With the perception tracker, pass the track's centre and
@@ -125,9 +134,13 @@ blob area to `crop_square` instead of using the detector.
 | `--colour` / `--hue-tol` / `--min-sat` | auto / by colour / 90 | which pixels are the cube |
 | `--roi X0 Y0 X1 Y1` | whole frame | search region, fractions 0-1 |
 | `--key` / `--tracks` | off | take the position from a perception recording |
-| `--size` / `--pad` | 224 / 2.2 | crop size in px / crop side relative to the cube |
+| `--crop` | tight | `tight` (brick only, grey background) or `loose` (old square crop) |
+| `--no-hull` | off | do not infer the brick silhouette (convex hull of the colour mask) |
+| `--min-solidity` | 0.75 | tight crop: drop frames whose raw colour mask is less convex than this |
+| `--margin` | 0.06 | tight crop: border around the brick, fraction of its size |
+| `--size` / `--pad` | 224 / 2.2 | crop size in px / loose crop side relative to the cube |
 | `--sample-fps` | 6 | frames examined per second of video |
-| `--min-area` / `--max-area` | 0.45 / 2.2 | accepted blob area as a multiple of the median |
+| `--min-area` / `--max-area` | 0.45 / 2.2 | accepted brick area as a multiple of the median. A brick held up close to the camera (its bottom side) is big: raise `--max-area` if those frames are dropped |
 | `--min-sharp` | 0.3 | blur filter (fraction of median sharpness; 0 = off) |
 | `--min-diff` | 4.0 | duplicate filter (mean pixel difference on a 32x32 thumbnail; 0 = off) |
 | `--max-images` | 600 | cap per video, spread evenly in time |
