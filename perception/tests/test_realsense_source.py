@@ -14,7 +14,7 @@ import numpy as np
 from perception.sources import realsense as rsmod
 
 
-def fake_pyrealsense2(color, depth_raw, calls):
+def fake_pyrealsense2(color, depth_raw, calls, fail_starts=0):
     m = types.ModuleType("pyrealsense2")
     m.camera_info = types.SimpleNamespace(name=0, serial_number=1)
     m.stream = types.SimpleNamespace(color=0, depth=1)
@@ -69,6 +69,8 @@ def fake_pyrealsense2(color, depth_raw, calls):
 
         def start(self, cfg):
             calls.append(("start",))
+            if sum(c == ("start",) for c in calls) <= fail_starts:
+                raise RuntimeError("failed to set power state")
             return Profile()
 
         def try_wait_for_frames(self, timeout):
@@ -138,6 +140,28 @@ class RealSenseSourceTest(unittest.TestCase):
         src.close()
         self.assertEqual(sum(c == ("stop",) for c in self.calls), 1)
         self.assertIsNone(src.read())
+
+    def _install_fake(self, fail_starts):
+        fake = fake_pyrealsense2(self.color, self.depth_raw, self.calls, fail_starts=fail_starts)
+        rsmod._CTX = None
+        p = mock.patch.dict(sys.modules, {"pyrealsense2": fake})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_power_state_failure_is_recovered_by_another_reset_and_retry(self):
+        self._install_fake(fail_starts=1)
+        src = rsmod.RealSenseSource(serial="BBB")
+        self.assertEqual(sum(c == ("start",) for c in self.calls), 2)
+        self.assertEqual([c for c in self.calls if c[0] == "reset"], [("reset", "BBB")] * 2)  # initial + retry
+        self.assertIsNotNone(src.read())
+        src.close()
+
+    def test_gives_up_with_a_clear_error_after_the_last_attempt(self):
+        self._install_fake(fail_starts=99)
+        with self.assertRaises(RuntimeError) as cm:
+            rsmod.RealSenseSource(serial="BBB", max_start_attempts=3)
+        self.assertIn("after 3 attempts", str(cm.exception))
+        self.assertEqual(sum(c == ("start",) for c in self.calls), 3)
 
     def test_unknown_serial_raises(self):
         with self.assertRaises(RuntimeError):

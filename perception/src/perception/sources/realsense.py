@@ -63,6 +63,7 @@ class RealSenseSource(FrameSource):
         first_frame_timeout_ms: int = 15000,
         frame_timeout_ms: int = 2000,
         max_consecutive_timeouts: int = 5,
+        max_start_attempts: int = 3,
     ):
         _check_root()
         import pyrealsense2 as rs
@@ -87,29 +88,33 @@ class RealSenseSource(FrameSource):
         self.serial = self._serial_of(devices[0])
 
         if reset:
-            # Power-cycles the firmware; the device re-enumerates, so wait for it to come back.
-            devices[0].hardware_reset()
-            time.sleep(4)
-            for _ in range(10):
-                if any(self._serial_of(d) == self.serial for d in self._ctx.query_devices()):
-                    break
-                time.sleep(1)
-            time.sleep(1)
+            self._reset_device(settle_s=4)
 
-        cfg = rs.config()
-        cfg.enable_device(self.serial)
-        cfg.enable_stream(rs.stream.color, width, height, rs.format.bgr8, fps)
-        if with_depth:
-            cfg.enable_stream(rs.stream.depth, width, height, rs.format.z16, fps)
+        def make_config():
+            cfg = rs.config()
+            cfg.enable_device(self.serial)
+            cfg.enable_stream(rs.stream.color, width, height, rs.format.bgr8, fps)
+            if with_depth:
+                cfg.enable_stream(rs.stream.depth, width, height, rs.format.z16, fps)
+            return cfg
 
-        pipe = rs.pipeline(self._ctx)
-        try:
-            profile = pipe.start(cfg)
-        except RuntimeError as e:
-            raise RuntimeError(
-                f"Could not start camera {self.serial}: {e}. Close realsense-viewer / other "
-                "scripts using it, unplug and replug the camera, then try again."
-            ) from e
+        # "failed to set power state" is intermittent on macOS right after (or without) a reset.
+        # What cleared it in the working scripts: another hardware reset and a longer wait.
+        for attempt in range(1, max_start_attempts + 1):
+            pipe = rs.pipeline(self._ctx)
+            try:
+                profile = pipe.start(make_config())
+                break
+            except RuntimeError as e:
+                if attempt == max_start_attempts:
+                    raise RuntimeError(
+                        f"Could not start camera {self.serial} after {attempt} attempts: {e}. Close "
+                        "realsense-viewer / other scripts using it, unplug and replug the camera "
+                        "(USB 3 cable), then try again."
+                    ) from e
+                print(f"RealSense start failed ({e}); resetting the camera and retrying "
+                      f"({attempt}/{max_start_attempts - 1})...", flush=True)
+                self._reset_device(settle_s=6)
         self._pipe = pipe
         self._align = rs.align(rs.stream.color) if with_depth else None  # depth onto color pixels
         if with_depth:
@@ -117,6 +122,22 @@ class RealSenseSource(FrameSource):
 
     def _serial_of(self, dev) -> str:
         return dev.get_info(self._rs.camera_info.serial_number)
+
+    def _reset_device(self, settle_s: float) -> None:
+        """Hardware reset of this camera; it re-enumerates, so wait for it to come back.
+
+        Mirrors the verified scripts: sleep first (the old entry lingers for a moment), then poll the
+        device count only (no get_info on a half-initialised device), then a final settle."""
+        for dev in self._ctx.query_devices():
+            if self._serial_of(dev) == self.serial:
+                dev.hardware_reset()
+                break
+        time.sleep(settle_s)
+        for _ in range(15):
+            if len(list(self._ctx.query_devices())):
+                break
+            time.sleep(1)
+        time.sleep(1)
 
     def read(self) -> Frame | None:
         """Next aligned frame. None after `max_consecutive_timeouts` timeouts in a row.
