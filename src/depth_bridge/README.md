@@ -39,8 +39,8 @@ uv run bridge.py            # prints fps every 10 s; Ctrl+C to stop
 uv run bridge.py --preview  # save colour + depth PNGs to preview/ and exit (check alignment/range)
 ```
 
-Cameras are matched by USB port (`DEFAULT_PORTS` in `bridge.py`: overhead `2-2.2`, side `2-2.4.4`).
-After moving a cable, override with `--port overhead=2-X.Y` (librealsense prints connected ports in the error).
+Cameras are matched by serial number (`DEFAULT_SERIALS` in `bridge.py`), so replugging into another
+USB port is fine. For a different D415, pass `--serial overhead=<serial>` (the error lists connected serials).
 
 In Studio, add each device as a **USB camera**, 640x480 @ 30, named as in the table, and add all of them to
 the environment. Recorded datasets then contain `overhead_depth`/`side_depth` as normal image streams.

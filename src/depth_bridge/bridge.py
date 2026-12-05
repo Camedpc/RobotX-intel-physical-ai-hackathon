@@ -38,20 +38,20 @@ from depth_color import colorize  # noqa: E402  (shared with the simulator on pu
 
 WIDTH, HEIGHT, FPS = 640, 480, 30
 
-# Which physical camera is which: the USB port path segment (as Studio's fingerprint and librealsense's
-# physical_port both show it). Stable as long as cables stay in the same hub ports.
-DEFAULT_PORTS = {"overhead": "2-2.2", "side": "2-2.4.4"}
+# Which physical camera is which, by librealsense serial number (printed on `rs-enumerate-devices` and in
+# the error below). Serials survive replugging into other USB ports.
+DEFAULT_SERIALS = {"overhead": "348322060655", "side": "243622061121"}
 # Loopback device numbers: (depth, rgb). Must match setup_loopback.sh.
 DEFAULT_LOOPBACK = {"overhead": (40, 42), "side": (41, 43)}
 
 
-def find_device(port: str) -> rs.device:
+def find_device(serial: str) -> rs.device:
     devs = rs.context().query_devices()
     for dev in devs:
-        if f"/{port}/" in dev.get_info(rs.camera_info.physical_port) + "/":
+        if dev.get_info(rs.camera_info.serial_number) == serial:
             return dev
-    found = [d.get_info(rs.camera_info.physical_port) for d in devs]
-    raise SystemExit(f"No RealSense on USB port {port}. Connected: {found}")
+    found = [d.get_info(rs.camera_info.serial_number) for d in devs]
+    raise SystemExit(f"No RealSense with serial {serial}. Connected serials: {found}")
 
 
 def open_loopback(nr: int) -> Device:
@@ -74,7 +74,7 @@ def rgb_to_yuyv(rgb: np.ndarray) -> bytes:
 class CameraBridge(threading.Thread):
     """One D415: colour + aligned, colourised depth to two loopback devices, in its own thread."""
 
-    def __init__(self, name: str, cam_cfg: dict, port: str, loops: tuple[int, int], preview: bool) -> None:
+    def __init__(self, name: str, cam_cfg: dict, serial: str, loops: tuple[int, int], preview: bool) -> None:
         super().__init__(name=name, daemon=True)
         self.cam = name
         self.preview = preview
@@ -82,7 +82,7 @@ class CameraBridge(threading.Thread):
         self.frames = 0
         self.error: BaseException | None = None
 
-        serial = find_device(port).get_info(rs.camera_info.serial_number)
+        port = find_device(serial).get_info(rs.camera_info.physical_port).split("/")[-4]
         d = cam_cfg["depth"]
         self.near, self.far = float(d["near"]), float(d["far"])
 
@@ -127,14 +127,14 @@ class CameraBridge(threading.Thread):
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--layout", type=Path, default=SIM_DIR / "layout.yaml")
-    ap.add_argument("--port", action="append", default=[], metavar="NAME=USBPORT", help="e.g. overhead=2-2.2")
+    ap.add_argument("--serial", action="append", default=[], metavar="NAME=SERIAL", help="e.g. overhead=348322060655")
     ap.add_argument("--preview", action="store_true", help="save PNGs per camera to ./preview and exit")
     args = ap.parse_args()
 
-    ports = DEFAULT_PORTS | dict(a.split("=", 1) for a in args.port)
+    serials = DEFAULT_SERIALS | dict(a.split("=", 1) for a in args.serial)
     layout = yaml.safe_load(args.layout.read_text())
-    cams = {n: c for n, c in layout["cameras"].items() if "depth" in c and n in ports}
-    bridges = [CameraBridge(n, c, ports[n], DEFAULT_LOOPBACK[n], args.preview) for n, c in cams.items()]
+    cams = {n: c for n, c in layout["cameras"].items() if "depth" in c and n in serials}
+    bridges = [CameraBridge(n, c, serials[n], DEFAULT_LOOPBACK[n], args.preview) for n, c in cams.items()]
 
     try:
         if args.preview:

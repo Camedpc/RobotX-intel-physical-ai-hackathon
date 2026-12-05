@@ -59,14 +59,17 @@ Every step needs a timeout and a safe stop.
 - Studio's own RealSense driver can enable depth but never records it, so `src/depth_bridge` republishes
   colour + aligned depth as v4l2loopback USB cameras. librealsense locks every node of a D415 while
   streaming, so Studio can't use the D415 colour nodes directly while the bridge runs.
+- Never open the Studio environment without the depth bridge running: unfed v4l2loopback devices make
+  pynokhwa's camera query hang and eat GBs/s (OOM-killed the whole desktop twice). `setup/studio.sh` caps memory.
+- Don't train locally: the iGPU shares RAM and a 5-camera ACT run OOM'd the laptop. Use Modal (A10G).
 - The D415 can't measure closer than ~0.3 m: the side camera's lower image is empty until it moves back.
 - The sim plugin keeps scenes in private tables; `lego_scene.py` patches them and is pinned to 0.6.x.
 - Policies trained only in sim won't transfer; mix sim + real episodes. Rotation transfers worst.
 
 ## Status (2026-12-05)
 
-- Done: station setup (drivers script, both arms set up + calibrated, teleop 30 Hz), Anomalib pipeline, synthetic data generator, sim scene with 5 camera streams, real depth bridge (5 cameras in Studio, ~29 fps).
+- Done: station setup (drivers script, both arms set up + calibrated, teleop 30 Hz), Anomalib pipeline, synthetic data generator, sim scene with 5 camera streams, real depth bridge (5 cameras in Studio, ~29 fps), ACT trained on 29 rotate episodes (local 5 ep + Modal 15 ep).
 - Not yet: real image capture, threshold tuning, orchestrator,
-  ACT/SmolVLA training, NPU/iGPU benchmarks on the laptop, wrist camera pose matched to the real one,
+  SmolVLA training (needs a 3-camera dataset), NPU/iGPU benchmarks on the laptop, wrist camera pose matched to the real one,
   `layout.yaml` measured on the real table.
 - Open question for organizers: is a VLA required, and what is the "Robotics AI Suite" in the rubric?

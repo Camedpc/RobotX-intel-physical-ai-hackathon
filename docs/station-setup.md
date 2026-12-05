@@ -97,7 +97,7 @@ pose and nothing in reach. Ctrl+C stops it and drops torque, so hold the followe
 Studio can't record RealSense depth, so [`src/depth_bridge`](../src/depth_bridge/README.md) publishes both
 D415s as virtual USB cameras (`overhead`, `side`, `overhead_depth`, `side_depth`). Run
 `bash src/depth_bridge/setup_loopback.sh` once, then `uv run bridge.py` in `src/depth_bridge` before
-every Studio session.
+every Studio session, then start the backend with `setup/studio.sh`.
 
 ## Troubleshooting
 
@@ -110,4 +110,7 @@ every Studio session.
 | Studio: "Supply Voltage MISMATCH" on the follower | Expected with 7.4 V motors on 5 V (check `arm.sh scan`). Only a problem if the motor stickers say 12 V. |
 | A joint is a fixed angle off in Studio's 3D view (we had wrist_roll a quarter turn off) | The middle pose had that joint rotated. `setup/arm.sh shift <role> wrist_roll 1024` (1024 steps = 90°, try `-1024` if it gets worse), then re-check. Do it on **both** arms or teleop will be off by the same angle. Studio's *Recalibrate* button may jump to verification when motors are already calibrated. |
 | Studio shows `overhead`/`side`/`*_depth` *Offline* | The depth bridge isn't running (`cd src/depth_bridge && uv run bridge.py`). |
+| Opening the environment freezes the laptop / kills Studio (out of memory) | The depth bridge isn't running, so `/dev/video40-43` have no feed and Studio's camera listing (pynokhwa) hangs growing by GBs per second. Start the bridge first, and start Studio with `setup/studio.sh` (memory cap, so only Studio dies). |
+| Bridge: "No RealSense with serial ..." | Camera unplugged, or a different D415: pass `--serial overhead=<serial>`. |
+| Local training crashed the laptop | The Intel GPU shares system RAM; 5-camera training can exhaust it. Train on Modal. |
 | `XPU device count is zero!` | Intel drivers not installed yet or no reboot since. Harmless for arm work. |
