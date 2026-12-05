@@ -46,6 +46,9 @@ the orchestrator. Every step needs a timeout and a safe stop.
   inspection spot), random face up on reset, and adds `overhead`, `side`, `*_depth` cameras.
   `run_sim.py [--task rotate]` starts it or `--install-studio <backend venv>` adds both to Studio's scene list.
   `anomaly_data.py` renders synthetic brick images (5 sizes, 6 colours, 5 defect types) for Anomalib.
+- `src/camera_calib/` — wrist camera intrinsics with a ChArUco board (10x7, DICT_6X6_50): locks the
+  follower in an overhead pose (raw ticks), saves photos, calibrates. Result in `wrist/` (1280x720,
+  RMS 0.66 px); photos are git-ignored. Studio records the wrist cam at 640x480: recalibrate for that.
 
 ## Gotchas (learned the hard way)
 

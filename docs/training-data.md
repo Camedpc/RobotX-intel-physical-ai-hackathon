@@ -154,6 +154,9 @@ cp setup/calibration/erh_leader.json   $C/teleoperators/so_leader/
 A recorded dataset only fits the arms with the same calibration, so recalibrating means re-recording
 (or at least re-checking) before you train.
 
+Wrist camera intrinsics (ChArUco, 1280x720) are in [`src/camera_calib/wrist/`](../src/camera_calib/wrist/);
+see [its README](../src/camera_calib/README.md). The 32 calibration photos are not in git.
+
 ## Rebuilding the station from scratch
 
 1. [Station setup](station-setup.md): drivers, arm ports, motor IDs, calibration (or restore it from

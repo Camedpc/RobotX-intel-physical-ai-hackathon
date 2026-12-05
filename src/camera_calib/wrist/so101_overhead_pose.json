@@ -1,0 +1,10 @@
+{
+  "raw_ticks": {
+    "shoulder_pan": 2045,
+    "shoulder_lift": 1788,
+    "elbow_flex": 1450,
+    "wrist_flex": 3168,
+    "wrist_roll": 1176,
+    "gripper": 2757
+  }
+}

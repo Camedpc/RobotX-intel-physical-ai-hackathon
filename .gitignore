@@ -51,3 +51,6 @@ setup/arms.env
 
 # Depth bridge snapshots (bridge.py --preview)
 src/depth_bridge/preview/
+
+# Camera calibration photos (~40 MB; kept on the laptop, results are in git)
+src/camera_calib/*/images/
