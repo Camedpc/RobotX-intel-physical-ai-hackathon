@@ -50,3 +50,6 @@ the environment. Recorded datasets then contain `overhead_depth`/`side_depth` as
 - The D415 can't see closer than ~0.3 m; anything nearer is black. Keep each camera far enough from the table.
 - Black areas also show where the camera sees nothing (shiny or dark surfaces, shadows of the projector).
 - If Studio shows the cameras *Offline*, the bridge isn't running.
+- If a D415 drops off USB, the bridge keeps sending its last frame with a **red border** and reconnects by
+  itself (it prints `reconnecting` / `reconnected`). A red border while recording means that episode is bad:
+  delete it and check the camera's cable.

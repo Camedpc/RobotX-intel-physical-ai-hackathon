@@ -71,6 +71,16 @@ def rgb_to_yuyv(rgb: np.ndarray) -> bytes:
     return out.tobytes()
 
 
+def yuyv_to_rgb(buf: bytes) -> np.ndarray:
+    return cv2.cvtColor(np.frombuffer(buf, np.uint8).reshape(HEIGHT, WIDTH, 2), cv2.COLOR_YUV2RGB_YUYV)
+
+
+def _red_border(rgb: np.ndarray, w: int = 12) -> np.ndarray:
+    out = rgb.copy()
+    out[:w], out[-w:], out[:, :w], out[:, -w:] = (255, 0, 0), (255, 0, 0), (255, 0, 0), (255, 0, 0)
+    return out
+
+
 class CameraBridge(threading.Thread):
     """One D415: colour + aligned, colourised depth to two loopback devices, in its own thread."""
 
@@ -80,26 +90,40 @@ class CameraBridge(threading.Thread):
         self.preview = preview
         self.stop_event = threading.Event()
         self.frames = 0
+        self.reconnects = 0
         self.error: BaseException | None = None
+        self.serial = serial
 
-        port = find_device(serial).get_info(rs.camera_info.physical_port).split("/")[-4]
         d = cam_cfg["depth"]
         self.near, self.far = float(d["near"]), float(d["far"])
-
-        cfg = rs.config()
-        cfg.enable_device(serial)
-        cfg.enable_stream(rs.stream.depth, WIDTH, HEIGHT, rs.format.z16, FPS)
-        cfg.enable_stream(rs.stream.color, WIDTH, HEIGHT, rs.format.rgb8, FPS)
-        self.pipe = rs.pipeline()
-        profile = self.pipe.start(cfg)
-        self.scale = profile.get_device().first_depth_sensor().get_depth_scale()
+        self.pipe: rs.pipeline | None = None
         self.align = rs.align(rs.stream.color)
+        port = self._start()
 
         depth_nr, rgb_nr = loops
         self.out_depth = None if preview else open_loopback(depth_nr)
         self.out_rgb = None if preview else open_loopback(rgb_nr)
         print(f"{name}: D415 {serial} on {port} -> /dev/video{rgb_nr} {name}_rgb, "
               f"/dev/video{depth_nr} {name}_depth (range {self.near}-{self.far} m)", flush=True)
+
+    def _start(self) -> str:
+        port = find_device(self.serial).get_info(rs.camera_info.physical_port).split("/")[-4]
+        cfg = rs.config()
+        cfg.enable_device(self.serial)
+        cfg.enable_stream(rs.stream.depth, WIDTH, HEIGHT, rs.format.z16, FPS)
+        cfg.enable_stream(rs.stream.color, WIDTH, HEIGHT, rs.format.rgb8, FPS)
+        self.pipe = rs.pipeline()
+        profile = self.pipe.start(cfg)
+        self.scale = profile.get_device().first_depth_sensor().get_depth_scale()
+        return port
+
+    def _stop_pipe(self) -> None:
+        if self.pipe is not None:
+            try:
+                self.pipe.stop()
+            except RuntimeError:  # already stopped / device gone
+                pass
+            self.pipe = None
 
     def grab(self) -> tuple[np.ndarray, np.ndarray]:
         fs = self.align.process(self.pipe.wait_for_frames(2000))
@@ -108,17 +132,48 @@ class CameraBridge(threading.Thread):
         return rgb, colorize(depth_m, self.near, self.far)
 
     def run(self) -> None:
+        # A D415 that drops off USB must never leave the loopback devices unfed: Studio's camera query
+        # then hangs and eats memory. So on any camera error keep repeating the last frames at ~30 fps
+        # (with a red border so it's visible) while reconnecting in the background.
+        last = None
         try:
             while not self.stop_event.is_set():
-                rgb, depth_rgb = self.grab()
-                self.out_rgb.write(rgb_to_yuyv(rgb))
-                self.out_depth.write(rgb_to_yuyv(depth_rgb))
-                self.frames += 1
-        except BaseException as e:  # surface the error in the main thread
+                try:
+                    rgb, depth_rgb = self.grab()
+                    last = (rgb_to_yuyv(rgb), rgb_to_yuyv(depth_rgb))
+                    self.out_rgb.write(last[0])
+                    self.out_depth.write(last[1])
+                    self.frames += 1
+                except RuntimeError as e:
+                    print(f"{self.cam}: camera error ({e}); reconnecting, holding last frame", flush=True)
+                    self._reconnect(last)
+        except BaseException as e:  # surface unexpected errors in the main thread
             self.error = e
 
+    def _reconnect(self, last: tuple[bytes, bytes] | None) -> None:
+        self._stop_pipe()
+        if last is None:
+            black = rgb_to_yuyv(np.zeros((HEIGHT, WIDTH, 3), np.uint8))
+            last = (black, black)
+        held = [rgb_to_yuyv(_red_border(yuyv_to_rgb(b))) for b in last]
+        next_try = 0.0
+        while not self.stop_event.is_set():
+            self.out_rgb.write(held[0])
+            self.out_depth.write(held[1])
+            if time.monotonic() >= next_try:
+                try:
+                    port = self._start()
+                    self.reconnects += 1
+                    print(f"{self.cam}: reconnected on {port}", flush=True)
+                    return
+                except (RuntimeError, SystemExit) as e:
+                    self._stop_pipe()
+                    next_try = time.monotonic() + 2
+                    print(f"{self.cam}: still waiting for D415 {self.serial} ({e})", flush=True)
+            time.sleep(1 / FPS)
+
     def close(self) -> None:
-        self.pipe.stop()
+        self._stop_pipe()
         for out in (self.out_rgb, self.out_depth):
             if out is not None:
                 out.close()
@@ -158,7 +213,7 @@ def main() -> None:
             if dead:
                 raise SystemExit(f"{dead[0].cam} stopped: {dead[0].error!r}")
             dt = time.monotonic() - t0
-            print("  ".join(f"{b.cam} {b.frames / dt:.1f} fps" for b in bridges), flush=True)
+            print("  ".join(f"{b.cam} {b.frames / dt:.1f} fps" + (f" ({b.reconnects} reconnects)" if b.reconnects else "") for b in bridges), flush=True)
     finally:
         for b in bridges:
             b.stop_event.set()
