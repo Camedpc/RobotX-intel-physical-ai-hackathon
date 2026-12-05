@@ -39,9 +39,10 @@ class Worker(threading.Thread):
         self.update_ms = 0.0
         self.updates = 0
 
-    def submit(self, color, depth) -> None:
+    def submit(self, color, depth, t: float | None = None) -> None:
+        """Queue the newest frame; `t` is its capture time in seconds (drives the 5 s forgetting)."""
         with self._cv:
-            self._pending = (color, depth)
+            self._pending = (color, depth, t)
             self._cv.notify()
 
     def stop(self) -> None:
@@ -57,11 +58,11 @@ class Worker(threading.Thread):
                     self._cv.wait()
                 if self._halt:
                     return
-                color, depth = self._pending
+                color, depth, t = self._pending
                 self._pending = None
             t0 = time.perf_counter()
             with self.lock:
-                self.tracker.update(color, depth)
+                self.tracker.update(color, depth, t=t)
                 snap = [dataclasses.replace(t) for t in self.tracker.tracks]
             dt = (time.perf_counter() - t0) * 1000
             self.snapshot = snap

@@ -340,10 +340,10 @@ class LiveApp:
             for frame in source:
                 self._latest = (frame.color, frame.depth)
                 if self.worker:
-                    self.worker.submit(frame.color, frame.depth)
+                    self.worker.submit(frame.color, frame.depth, frame.timestamp)
                     tracks = self.worker.snapshot
                 else:
-                    tracks = list(self.tracker.update(frame.color, frame.depth))
+                    tracks = list(self.tracker.update(frame.color, frame.depth, t=frame.timestamp))
                 canvas, parts = self.compose(frame.color, tracks)
                 if self.recorder.active:
                     self.recorder.write(*parts)

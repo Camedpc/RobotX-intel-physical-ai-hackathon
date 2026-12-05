@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from perception.tracking import ColorBlobDetector, SceneTracker, TrackState
+from perception.tracking import ColorBlobDetector, SceneTracker, TrackerConfig, TrackState
 
 from synth import BLUE, GREEN, H, RED, W, run, scene
 
@@ -170,6 +170,81 @@ class DuplicateBricksTest(unittest.TestCase):
         self.assertAlmostEqual(self.tr.get("cube:1").centroid[0], 160, delta=2)
         with self.assertRaises(KeyError):
             self.tr.swap_ids("cube:1", "basket:1")
+
+
+class ForgetTest(unittest.TestCase):
+    """An object that has not been detected for more than 5 s is forgotten, and its number is freed."""
+
+    OCC = [(60, 60, 140, 140)]  # arm over the red brick at (100, 100)
+
+    @staticmethod
+    def feed(tr, img, t0, t1, dt=0.5):
+        """Update at t0, t0+dt, ... while t < t1 (video time). Returns every key forgotten on the way."""
+        out, t = [], t0
+        while t < t1 - 1e-9:
+            tr.update(img, t=t)
+            out += tr.forgotten
+            t += dt
+        return out
+
+    def test_hidden_brick_is_forgotten_after_5_seconds_but_not_before(self):
+        tr = new_tracker()
+        self.feed(tr, scene(cubes=CUBES), 0, 2)  # last seen at t=1.5
+        hidden = scene(cubes=CUBES[1:], occluders=self.OCC)
+        self.assertEqual(self.feed(tr, hidden, 2, 6.5), [])  # 5.0 s after last seen: still remembered
+        self.assertEqual(tr.get("cube:1").state, TrackState.OCCLUDED)
+        self.assertEqual(self.feed(tr, hidden, 6.5, 8), ["cube:1"])  # more than 5 s: forgotten
+        self.assertIsNone(tr.get("cube:1"))
+        self.assertEqual(keys(tr.tracks), ["cube:2"])  # the visible one is untouched
+
+    def test_the_timer_restarts_whenever_the_brick_is_seen(self):
+        tr = new_tracker()
+        hidden = scene(cubes=CUBES[1:], occluders=self.OCC)
+        self.feed(tr, scene(cubes=CUBES), 0, 2)
+        for start in (2, 6, 10):  # three hidden spells of 3 s with a glimpse in between
+            self.assertEqual(self.feed(tr, hidden, start, start + 3), [])
+            self.assertEqual(self.feed(tr, scene(cubes=CUBES), start + 3, start + 4), [])
+        self.assertIsNotNone(tr.get("cube:1"))
+
+    def test_a_brick_that_left_is_forgotten_and_a_later_same_colour_brick_is_a_new_one(self):
+        tr = new_tracker()
+        self.feed(tr, scene(cubes=CUBES), 0, 2)
+        first_frame = tr.get("cube:1").first_frame
+        gone = self.feed(tr, scene(cubes=CUBES[1:]), 2, 7.6)
+        self.assertEqual(gone, ["cube:1"])
+        self.feed(tr, scene(cubes=[((450, 330), RED), CUBES[1]]), 7.6, 10)
+        t = tr.get("cube:1")  # the freed number is reused by the new brick
+        self.assertGreater(t.first_frame, first_frame)  # a new track, not the old one reclaimed
+        self.assertAlmostEqual(t.centroid[0], 450, delta=2)
+
+    def test_a_freed_number_goes_to_the_next_new_object(self):
+        orange = (0, 128, 255)
+        three = [((100, 100), RED), ((250, 100), GREEN), ((400, 100), BLUE)]
+        tr = new_tracker()
+        self.feed(tr, scene(cubes=three), 0, 2)
+        self.assertEqual(keys(tr.tracks), ["cube:1", "cube:2", "cube:3"])
+        self.feed(tr, scene(cubes=[three[0], three[2]]), 2, 7.6)  # the green brick (cube:2) is taken away
+        self.assertEqual(keys(tr.tracks), ["cube:1", "cube:3"])
+        self.feed(tr, scene(cubes=[three[0], three[2], ((250, 300), orange)]), 7.6, 10)
+        self.assertEqual(keys(tr.tracks), ["cube:1", "cube:2", "cube:3"])  # 2 again, not 4
+        self.assertAlmostEqual(tr.get("cube:2").centroid[1], 300, delta=2)
+
+    def test_can_be_switched_off(self):
+        tr = SceneTracker(ColorBlobDetector(), TrackerConfig(forget_after_s=None))
+        self.feed(tr, scene(cubes=CUBES), 0, 2)
+        self.feed(tr, scene(cubes=CUBES[1:], occluders=self.OCC), 2, 60)
+        self.assertIsNotNone(tr.get("cube:1"))
+
+    def test_uses_the_clock_when_no_time_is_given(self):
+        now = [0.0]
+        tr = SceneTracker(ColorBlobDetector(), clock=lambda: now[0])
+        for _ in range(4):
+            tr.update(scene(cubes=CUBES))
+        hidden = scene(cubes=CUBES[1:], occluders=self.OCC)
+        for sec in range(1, 8):
+            now[0] = float(sec)
+            tr.update(hidden)
+        self.assertIsNone(tr.get("cube:1"))
 
 
 if __name__ == "__main__":

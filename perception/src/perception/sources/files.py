@@ -38,12 +38,15 @@ class VideoSource(FrameSource):
         if not self._cap.isOpened():
             raise RuntimeError(f"cannot open video source {source!r}")
         self._i, self._id = 0, str(source)
+        self._is_file = not isinstance(source, int)
 
     def read(self) -> Frame | None:
         ok, img = self._cap.read()
         if not ok:
             return None
-        f = Frame(img, None, time.time(), self._i, self._id)
+        # A file's timestamp is its video time (not how fast we decode it); a camera's is wall time.
+        ts = self._cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0 if self._is_file else time.time()
+        f = Frame(img, None, ts, self._i, self._id)
         self._i += 1
         return f
 

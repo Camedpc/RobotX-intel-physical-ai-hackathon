@@ -86,10 +86,10 @@ def main() -> None:
             if n == 0 and args.calibrate:
                 note, note_until = calibrate(tracker, color, depth), time.time() + 4
             if worker:
-                worker.submit(color, depth)
+                worker.submit(color, depth, frame.timestamp)
                 tracks = worker.snapshot
             elif n % args.step == 0:
-                tracks = tracker.update(color, depth)
+                tracks = tracker.update(color, depth, t=frame.timestamp)
             debug = draw_debug(color, tracks)
             masked = render(color, tracks, args.keep, args.mode)
             if args.show:

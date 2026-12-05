@@ -57,6 +57,7 @@ class Track:
     first_frame: int
     last_seen: int
     seen: bool = False  # detected in the current frame
+    last_seen_t: float = 0.0  # time (seconds) of the last detection; drives forgetting
     lost_at: int | None = None
     container: int | None = None  # basket id, for cubes
     ref_depth: float | None = None

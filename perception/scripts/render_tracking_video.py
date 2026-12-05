@@ -97,7 +97,7 @@ def main() -> None:
             img = frame[y0:y1, x0:x1]
             if not panels and args.calibrate:
                 tracker.calibrate(img)
-            tracks = tracker.update(img)
+            tracks = tracker.update(img, t=i / fps)  # video time, so "hidden for 5 s" means 5 s of video
             left = draw_debug(img, tracks)
             right = render(img, tracks, args.keep, args.mode)
             label(left, f"t={i / fps:5.1f}s  tracks: {sum(t.seen for t in tracks)} seen / {len(tracks)}", (10, 24), 0.65)

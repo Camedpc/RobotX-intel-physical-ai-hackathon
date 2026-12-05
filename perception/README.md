@@ -65,8 +65,8 @@ sudo env PYTHONPATH=<repo>/perception/src <venv>/bin/python <repo>/perception/sc
 | `Mask` `[M]` | grey or black background in the masked view |
 | `Select none` `[X]`, `Quit` `[Q]` | |
 
-Cube numbers are track ids, which are never reused: a cube that is lost and found again keeps its
-number, but a spurious detection would use up a number (and could show as 10+). `live_app.py` also
+Cube numbers are track ids: a cube that is hidden for less than 5 s keeps its number, one hidden
+longer is forgotten and its number goes to the next new cube (so numbers stay 1-9). `live_app.py` also
 takes a video file or camera index instead of the RealSense, `--no-hackathon` (generic colour
 settings), `--out-dir`, `--roi PATH`, `--max-width`.
 
@@ -104,7 +104,13 @@ currently hidden shows nothing.
 | Vanishes / is released over a basket | `IN_BASKET` | `container` = basket id; reusable by colour |
 | Unmatched detection | tentative | needs `confirm_frames` hits (misses decay hits) before an id is issued, so noise never burns ids |
 
-Ids are per class and never reused. Baskets use the same machinery with a larger gate.
+**Forgetting.** A track that has not been detected for more than `forget_after_s` (5 s, real time,
+whatever its state: hidden, moved away, held or in a basket) is deleted and its number is freed;
+the next new object takes the lowest free number, so cube numbers stay 1-9. After that, a same-colour
+brick that shows up is a new object, not the old one coming back. Replays pass video time with
+`tracker.update(..., t=seconds)` (the scripts do), live runs use the camera timestamps.
+Set `TrackerConfig(forget_after_s=None)` to keep hidden tracks forever.
+Baskets use the same machinery with a larger gate.
 
 **Duplicate bricks (e.g. 2 red + 2 blue).** Colour cannot say *which* red it is, so:
 - while bricks sit still or are tracked, identity is position (nearest within the gate), not colour;

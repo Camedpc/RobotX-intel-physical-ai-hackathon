@@ -12,12 +12,15 @@ track whose object is not detected is *kept*, and we decide why it is missing:
   over basket  -> IN_BASKET     in a basket; reclaimable the same way
 
 New detections go through a tentative stage (confirm_frames) so noise never
-burns ids. Ids are per class and never reused.
+burns ids. A track undetected for more than `forget_after_s` (5 s) is forgotten and its number freed;
+new objects take the lowest free number per class.
 """
 
 from __future__ import annotations
 
 import math
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -63,6 +66,10 @@ class TrackerConfig:
     # A detection much bigger than the brick it would match is a hand/arm (or a brick lifted
     # toward the camera), not that brick: it must not take over the track, nor spawn a new one.
     max_area_ratio: float = 2.5
+    # A track that has not been detected for more than this many seconds is forgotten (deleted, and its
+    # number is free for the next new object). Real time, not frames, so it does not depend on the
+    # processing rate. None keeps hidden tracks forever.
+    forget_after_s: float | None = 5.0
     cube: ClassConfig = field(default_factory=lambda: ClassConfig(gate_frac=0.02, gate_size_mult=1.8))
     basket: ClassConfig = field(default_factory=lambda: ClassConfig(gate_frac=0.04, gate_size_mult=0.6, vanish_frames=15))
 
@@ -93,12 +100,19 @@ def _greedy(pairs: list[tuple[float, int, int]]) -> list[tuple[int, int]]:
 
 
 class SceneTracker:
-    def __init__(self, detector: Detector, config: TrackerConfig | None = None):
+    def __init__(
+        self,
+        detector: Detector,
+        config: TrackerConfig | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.detector = detector
         self.cfg = config or TrackerConfig()
+        self.clock = clock  # seconds; pass `t=` to update() instead when replaying a recording
         self.frame_idx = -1
+        self._now = 0.0
+        self.forgotten: list[str] = []  # keys forgotten by the most recent update()
         self._tracks: dict[tuple[ObjectClass, int], Track] = {}
-        self._next_id = {c: 1 for c in ObjectClass}
         self._tentatives: dict[ObjectClass, list[_Tentative]] = {c: [] for c in ObjectClass}
         self._blob_trail: dict[ObjectClass, list[tuple[tuple[float, float], int]]] = {c: [] for c in ObjectClass}
         self.table: TablePlane | None = None  # set by calibrate() when depth is available
@@ -152,9 +166,12 @@ class SceneTracker:
         depth: np.ndarray | None = None,
         occluders: np.ndarray | None = None,
         gripper_xy: tuple[float, float] | None = None,
+        t: float | None = None,
     ) -> list[Track]:
         """Process one frame.
 
+        t:          time of this frame in seconds. Defaults to the tracker's clock (wall time); pass the
+                    video timestamp when replaying a recording so "hidden for 5 s" means 5 s of video.
         depth:      optional, aligned to `bgr`, metres. Used for occlusion checks, and for heights
                     above the table once calibrate() has fitted the table plane.
         occluders:  optional bool mask of things that hide objects (e.g. arm from
@@ -164,10 +181,11 @@ class SceneTracker:
         Returns the live Track objects (all states); filter on `.state` / `.seen`.
         """
         self.frame_idx += 1
-        for t in self._tracks.values():
-            t.seen = False
-            if t.ambiguous_with and self.frame_idx - t.reclaimed_at >= self.cfg.ambiguity_ttl:
-                t.ambiguous_with = ()
+        self._now = self.clock() if t is None else t
+        for tr in self._tracks.values():
+            tr.seen = False
+            if tr.ambiguous_with and self.frame_idx - tr.reclaimed_at >= self.cfg.ambiguity_ttl:
+                tr.ambiguous_with = ()
         w = bgr.shape[1]
         height = self.table.height(depth) if (self.table is not None and depth is not None) else None
         res = self.detector.detect(bgr, height) if height is not None else self.detector.detect(bgr)
@@ -176,8 +194,27 @@ class SceneTracker:
             dets = [d for d in res.detections if d.cls is cls]
             self._update_class(cls, dets, w, occ, depth, gripper_xy)
         self._update_held(gripper_xy)
+        self._forget()
         self._update_containers()
         return self.tracks
+
+    def _forget(self) -> None:
+        """Delete tracks that have been undetected for longer than `forget_after_s`, whatever their state."""
+        self.forgotten = []
+        limit = self.cfg.forget_after_s
+        if limit is None:
+            return
+        gone = [k for k, tr in self._tracks.items() if not tr.seen and self._now - tr.last_seen_t > limit]
+        for k in gone:
+            self.forgotten.append(self._tracks.pop(k).key)
+        if not gone:
+            return
+        gone_baskets = {i for c, i in gone if c is ObjectClass.BASKET}
+        for tr in self._tracks.values():
+            if tr.container in gone_baskets:
+                tr.container = None
+            if tr.ambiguous_with:
+                tr.ambiguous_with = tuple(k for k in tr.ambiguous_with if k not in self.forgotten)
 
     def swap_ids(self, a: str, b: str) -> None:
         """Manual fix for a wrong guess between two same-class tracks, e.g. swap_ids("cube:1", "cube:2")."""
@@ -336,8 +373,9 @@ class SceneTracker:
         ]
         if in_limbo:
             return False
-        tid = self._next_id[cls]
-        self._next_id[cls] += 1
+        tid = 1  # lowest free number: forgotten tracks give theirs back, so cube numbers stay small
+        while (cls, tid) in self._tracks:
+            tid += 1
         t = Track(
             id=tid, cls=cls, hue=det.hue, centroid=det.centroid, mask=det.mask, ref_mask=det.mask,
             area=det.area, max_area=det.area, state=TrackState.VISIBLE,
@@ -353,6 +391,7 @@ class SceneTracker:
         t.centroid, t.mask, t.area = d.centroid, d.mask, d.area
         t.area_hist.append(d.area)
         t.state, t.seen, t.last_seen = TrackState.VISIBLE, True, self.frame_idx
+        t.last_seen_t = self._now
         t.uncovered_misses, t.lost_at, t.held_in_basket_frames = 0, None, 0
         t.max_area = max(t.max_area, d.area)
         if d.area >= 0.8 * t.max_area:  # nearly complete view: refresh reference + colour
