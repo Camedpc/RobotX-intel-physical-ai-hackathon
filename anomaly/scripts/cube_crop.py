@@ -159,6 +159,80 @@ def hull_fill(mask: np.ndarray, open_frac: float = 0.06, frame: np.ndarray | Non
     return hull
 
 
+def _line_hit(p1, d1, p2, d2):
+    """Intersection of the lines p1 + t*d1 and p2 + u*d2, or None if (nearly) parallel."""
+    det = d1[0] * d2[1] - d1[1] * d2[0]
+    if abs(det) < 1e-9:
+        return None
+    t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / det
+    return np.array([p1[0] + t * d1[0], p1[1] + t * d1[1]])
+
+
+def enclosing_quad(hull_pts: np.ndarray) -> np.ndarray:
+    """Smallest-growth enclosing quadrilateral of a convex polygon (n x 2, counter-clockwise).
+
+    Repeatedly removes the edge whose removal adds the least area, by extending its two neighbouring edges until they
+    meet. A cut-off corner or a short ragged edge is thereby "un-cut": the corner comes back where the neighbouring
+    edges say it should be. Stops at 4 vertices.
+    """
+    pts = [np.asarray(p, float) for p in hull_pts]
+    while len(pts) > 4:
+        n = len(pts)
+        best, best_i, best_x = None, -1, None
+        for i in range(n):
+            a, b = pts[i], pts[(i + 1) % n]                      # the edge a->b to remove
+            pa, pb = pts[(i - 1) % n], pts[(i + 2) % n]
+            x = _line_hit(pa, a - pa, b, pb - b)                  # extend edge pa->a and edge b->pb
+            if x is None:
+                continue
+            # the extensions must meet beyond a and before b (outside the polygon), else removing this edge shrinks it
+            if np.dot(x - a, a - pa) <= 0 or np.dot(x - b, pb - b) >= 0:
+                continue
+            cost = abs((a[0] - x[0]) * (b[1] - x[1]) - (a[1] - x[1]) * (b[0] - x[0])) / 2  # added triangle area
+            if best is None or cost < best:
+                best, best_i, best_x = cost, i, x
+        if best_i < 0:
+            break
+        i = best_i
+        pts[i] = best_x
+        del pts[(i + 1) % len(pts)]
+    return np.array(pts)
+
+
+def quad_fill(mask: np.ndarray, max_growth: float = 1.15, open_frac: float = 0.06) -> tuple[np.ndarray, bool]:
+    """Shape prior: the brick's outline is about a parallelogram. Returns (mask, used_quad).
+
+    The convex hull of the cleaned mask is reduced to an enclosing quadrilateral (`enclosing_quad`), which restores
+    corners and edges the colour threshold missed (pale / low-contrast bricks). If the quad would be much bigger than the
+    hull (more than `max_growth` x - e.g. a tilted view with three faces visible has a hexagonal outline), the plain hull
+    is returned instead.
+    """
+    hull = hull_fill(mask, open_frac)
+    if not hull.any():
+        return hull, False
+    cnts, _ = cv2.findContours(hull.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    c = max(cnts, key=cv2.contourArea)
+    poly = cv2.approxPolyDP(c, 0.01 * cv2.arcLength(c, True), True).reshape(-1, 2).astype(float)
+    if len(poly) < 4:
+        return hull, False
+    if cv2.contourArea(poly.astype(np.float32)) > 0 and _signed_area(poly) < 0:
+        poly = poly[::-1]
+    quad = enclosing_quad(poly)
+    if len(quad) != 4:
+        return hull, False
+    out = np.zeros(mask.shape, np.uint8)
+    cv2.fillPoly(out, [np.round(quad).astype(np.int32)], 1)
+    out = out.astype(bool)
+    if out.sum() > max_growth * hull.sum():
+        return hull, False
+    return out | hull, True
+
+
+def _signed_area(p: np.ndarray) -> float:
+    x, y = p[:, 0], p[:, 1]
+    return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+
+
 def tight_crop(frame: np.ndarray, mask: np.ndarray, size: int = 224, margin: float = 0.06,
                fill: int = FILL) -> tuple[np.ndarray, np.ndarray]:
     """Square crop around the mask's bounding box (+ `margin` on each side), background painted `fill`.

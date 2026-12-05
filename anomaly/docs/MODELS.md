@@ -19,6 +19,10 @@ crops of that colour and setting (about 2-7 minutes for PatchCore on a laptop CP
 | `real360_red_patchcore_v1` | 360-inspecting wrist, red good episodes 004 + 005, tight crops | resnet18, coreset 5 % | too small a bank: AUROC about 0.5 on the real defects of ep 013-015 |
 | `real_hull_patchcore_r18c1` | recording `rec_20261205_073035` (one green Duplo, gloved hand), tight + hull | resnet18, coreset 1 % | AUROC 0.997 on fake defects; early experiment |
 
+**Reference point (reproducible):** `wrist_green_patchcore_ab` scored on green episodes 021-023 of `videos_per_episode_with_good_defect`
+gives per-frame AUROC 0.797 (centre zone), 0.886 with a 2 s window mean, 0.932 with 3 s; Anomalib's own threshold flags 94/132 good crops (unusable on new footage). Retrained from scratch with the
+commands below: 0.793 / 0.892 / 0.932. Cream needs `--shape quad` crops (see README) and a bank that includes hollow-underside views.
+
 All use the crop recipe of `scripts/cube_crop.py` (colour mask, inferred silhouette, tight crop on grey 127, 224 px,
 margin 0.06) and are scored on the centre zone (`score.py --zone-frac 0.3`). Use the same recipe at inference.
 The brick colour settings (OpenCV hue, tolerance, min saturation) per colour: green `79 14 110`, red `174 5 150`,

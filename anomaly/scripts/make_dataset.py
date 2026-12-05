@@ -40,7 +40,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cube_crop import cube_mask, estimate_hue, hull_fill, solidity, tight_crop  # noqa: E402
+from cube_crop import cube_mask, estimate_hue, hull_fill, quad_fill, solidity, tight_crop  # noqa: E402
 
 # OpenCV hue is 0-179. (hue, tolerance); red wraps around 0 and is handled in `colour_mask`.
 COLOURS = {
@@ -240,8 +240,10 @@ def collect(video: Path, det: Detector | None, tracks: dict | None, args) -> tup
             if args.min_solidity > 0 and solidity(mask) < args.min_solidity:
                 stats["ragged"] += 1  # mask eaten into by a glove / deep shadow: the crop would be misleading
                 continue
-            if not args.no_hull:
-                mask = hull_fill(mask, frame=frame)  # the brick's shape is known: include its dark interior / missed pixels
+            if args.shape == "quad":
+                mask, _ = quad_fill(mask)  # parallelogram prior: restores corners / edges missed on pale bricks
+            elif not args.no_hull:
+                mask = hull_fill(mask, frame=None if args.no_pale else frame)  # the brick's shape is known: include its dark interior / missed pixels
             crop, _ = tight_crop(frame, mask, args.size, args.margin)
             area = float(mask.sum())  # real brick area: a gripper covering part of it shows up as an area outlier
         else:
@@ -329,6 +331,12 @@ def main(argv: list[str] | None = None) -> dict:
     ap.add_argument("--margin", type=float, default=0.06, help="tight crop: extra border around the brick, fraction of its size (default 0.06)")
     ap.add_argument("--min-solidity", type=float, default=0.75,
                     help="tight crop: drop frames whose raw colour mask is less convex than this (brick mostly lost in shadow; 0=off)")
+    ap.add_argument("--shape", choices=["hull", "quad"], default="hull",
+                    help="tight crop silhouette: convex hull of the colour mask (default) or an enclosing quadrilateral "
+                         "(the brick is about a parallelogram; better for pale bricks such as cream; falls back to the hull "
+                         "when the outline is not quad-like)")
+    ap.add_argument("--no-pale", action="store_true",
+                    help="hull mode: do not drop pale unsaturated pixels from hull corners (needed for cream / white bricks)")
     ap.add_argument("--no-hull", action="store_true",
                     help="tight crop: do not infer the brick silhouette as the convex hull of the colour mask")
     ap.add_argument("--pad", type=float, default=2.2, help="loose crop: side = pad * sqrt(cube blob area) (default 2.2)")

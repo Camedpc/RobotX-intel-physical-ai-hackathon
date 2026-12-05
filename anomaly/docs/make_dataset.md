@@ -135,6 +135,8 @@ blob area to `crop_square` instead of using the detector.
 | `--roi X0 Y0 X1 Y1` | whole frame | search region, fractions 0-1 |
 | `--key` / `--tracks` | off | take the position from a perception recording |
 | `--crop` | tight | `tight` (brick only, grey background) or `loose` (old square crop) |
+| `--shape` | hull | `hull` or `quad` (enclosing quadrilateral, the brick is about a parallelogram; use for pale bricks such as cream; falls back to the hull for non-quad outlines) |
+| `--no-pale` | off | hull mode: keep pale unsaturated pixels in hull corners (the rule exists to keep a white arm out) |
 | `--no-hull` | off | do not infer the brick silhouette (convex hull of the colour mask) |
 | `--min-solidity` | 0.75 | tight crop: drop frames whose raw colour mask is less convex than this |
 | `--margin` | 0.06 | tight crop: border around the brick, fraction of its size |
