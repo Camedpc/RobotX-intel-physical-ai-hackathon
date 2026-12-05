@@ -145,6 +145,7 @@ blob area to `crop_square` instead of using the detector.
 | `--min-diff` | 4.0 | duplicate filter (mean pixel difference on a 32x32 thumbnail; 0 = off) |
 | `--max-images` | 600 | cap per video, spread evenly in time |
 | `--keep-edge` | off | keep blobs touching the frame border |
+| `--split` | block | `block`: every Nth time block of each video is held out. `video`: every Nth whole video (episode) is held out - use with many episodes, it is the stricter test |
 | `--block-s` / `--test-every` | 4 / 5 | split block length / every Nth block held out (0 = no held-out set) |
 | `--append` | off | add to an existing dataset instead of replacing it |
 

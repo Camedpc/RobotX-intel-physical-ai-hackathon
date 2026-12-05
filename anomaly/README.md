@@ -98,6 +98,21 @@ PaDiM / resnet18 / fake defects at brick centres / held-out time blocks (about 7
 The centre-zone score is what makes tight crops pay off. Soft glare patches are still the hardest fake defect.
 PaDiM with `wide_resnet50_2` did not finish in 15 min on the Mac CPU; PatchCore was not run (use the Intel laptop).
 
+### Wrist-camera episodes (`RobotX_flip_side_dataset_2026-12-05`, 51 episodes, whole episodes held out)
+
+Green brick = episodes 0-22 (`--colour 79 --hue-tol 14 --min-sat 110`), red brick = episodes 23-50
+(`--colour 174 --hue-tol 5 --min-sat 150`), `--split video`. Fake defects 2.5x size (`make_fake_defects.py --scale 2.5`).
+Centre-zone AUROC, resnet18, PatchCore coreset 2 %:
+
+| model | crops | green | red |
+| --- | --- | --- | --- |
+| PaDiM | loose | 0.79 | 0.85 |
+| PaDiM | tight | 0.89 | 0.92 |
+| PatchCore | loose | 0.96 | 0.94 |
+| PatchCore | tight | 0.998 | 0.97 |
+
+Tight crops help with both models; PatchCore beats PaDiM. Still fake defects only; about 110-120 held-out crops per colour.
+
 ## Limits
 
 - Fake defects are only a smoke test. Real defects are announced at kickoff; put real defective crops into `data/<name>/defect/`

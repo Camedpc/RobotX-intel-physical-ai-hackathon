@@ -340,6 +340,8 @@ def main(argv: list[str] | None = None) -> dict:
     ap.add_argument("--max-images", type=int, default=600, help="cap on kept crops per video, spread evenly (0=no cap)")
     ap.add_argument("--keep-edge", action="store_true", help="keep detections touching the frame border (usually cut off)")
     ap.add_argument("--block-s", type=float, default=4.0, help="seconds per split block (default 4)")
+    ap.add_argument("--split", choices=["block", "video"], default="block",
+                    help="held-out set = every Nth time block of each video (block, default) or every Nth whole video (video; use with many episodes)")
     ap.add_argument("--test-every", type=int, default=5, help="every Nth block is held out; 0 = no held-out set (default 5 = 20%%)")
     ap.add_argument("--append", action="store_true", help="keep crops already in --out instead of replacing them")
     args = ap.parse_args(argv)
@@ -366,7 +368,7 @@ def main(argv: list[str] | None = None) -> dict:
 
     manifest = {"settings": {k: v for k, v in vars(args).items() if k != "video"}, "videos": []}
     total = {"good": 0, "test_good": 0}
-    for v, tf in zip(videos, tracks_files):
+    for vi, (v, tf) in enumerate(zip(videos, tracks_files)):
         print(f"\n{v.name}")
         det, tracks = None, None
         if tf is not None:
@@ -386,7 +388,10 @@ def main(argv: list[str] | None = None) -> dict:
             )
         counts = {"good": 0, "test_good": 0}
         for c in kept:
-            held = args.test_every > 0 and int(c.t / args.block_s) % args.test_every == args.test_every - 1
+            if args.split == "video":  # whole videos (episodes) are held out: no pose / scene leaks between train and test
+                held = args.test_every > 0 and vi % args.test_every == args.test_every - 1
+            else:
+                held = args.test_every > 0 and int(c.t / args.block_s) % args.test_every == args.test_every - 1
             split = "test_good" if held else "good"
             cv2.imwrite(str(out / split / f"{v.stem}_{c.t:07.2f}s.png"), c.crop)
             counts[split] += 1
