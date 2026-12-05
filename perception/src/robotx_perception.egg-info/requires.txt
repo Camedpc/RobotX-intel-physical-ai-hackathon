@@ -1,8 +1,0 @@
-numpy
-opencv-python
-
-[openvino]
-openvino
-
-[realsense]
-pyrealsense2
