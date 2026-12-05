@@ -48,3 +48,6 @@ src/sim/scenes/
 
 # Station-specific arm ports
 setup/arms.env
+
+# Depth bridge snapshots (bridge.py --preview)
+src/depth_bridge/preview/

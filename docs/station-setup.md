@@ -92,6 +92,13 @@ The follower **jumps to the leader's pose** when torque comes on: start with bot
 pose and nothing in reach. Ctrl+C stops it and drops torque, so hold the follower. Expect a steady 30 Hz
 (~33 ms loop, ~3 ms of work).
 
+## 6. Cameras and depth
+
+Studio can't record RealSense depth, so [`src/depth_bridge`](../src/depth_bridge/README.md) publishes both
+D415s as virtual USB cameras (`overhead`, `side`, `overhead_depth`, `side_depth`). Run
+`bash src/depth_bridge/setup_loopback.sh` once, then `uv run bridge.py` in `src/depth_bridge` before
+every Studio session.
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |
@@ -102,4 +109,5 @@ pose and nothing in reach. Ctrl+C stops it and drops torque, so hold the followe
 | `scan` finds nothing | No motor power (plug in the arm's supply) or the board→first-motor cable is loose. |
 | Studio: "Supply Voltage MISMATCH" on the follower | Expected with 7.4 V motors on 5 V (check `arm.sh scan`). Only a problem if the motor stickers say 12 V. |
 | A joint is a fixed angle off in Studio's 3D view (we had wrist_roll a quarter turn off) | The middle pose had that joint rotated. `setup/arm.sh shift <role> wrist_roll 1024` (1024 steps = 90°, try `-1024` if it gets worse), then re-check. Do it on **both** arms or teleop will be off by the same angle. Studio's *Recalibrate* button may jump to verification when motors are already calibrated. |
+| Studio shows `overhead`/`side`/`*_depth` *Offline* | The depth bridge isn't running (`cd src/depth_bridge && uv run bridge.py`). |
 | `XPU device count is zero!` | Intel drivers not installed yet or no reboot since. Harmless for arm work. |

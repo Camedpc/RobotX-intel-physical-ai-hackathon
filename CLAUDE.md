@@ -46,24 +46,27 @@ Every step needs a timeout and a safe stop.
   `erh_leader` (lerobot 0.7 from Studio's backend venv); reuse those ids in Studio. Both arms have 7.4 V
   motors (8 V limit) and run on 5 V supplies; never 12 V. Studio's follower voltage MISMATCH warning is a false alarm.
 - Studio project "Robot'X hackathon": robots erh_follower (/dev/ttyACM0) + erh_leader (/dev/ttyACM1),
-  cameras overhead (D415 310423023489), side (D415 344223023468), wrist (Innomaker SN0001), all 640x480@30,
-  environment `sorting_station`. Follower wrist_roll zero was shifted +1024; leader still needs the same shift.
+  cameras overhead / side / overhead_depth / side_depth (virtual cameras 42/43/40/41 fed by
+  `src/depth_bridge`, which must be running) + wrist (Innomaker SN0001), all 640x480@30, environment
+  `sorting_station`. Follower wrist_roll zero was shifted +1024; leader still needs the same shift.
 
 - Anomalib export with default dynamic shapes bakes in batch 2: always export static
   (`input_size` + `onnx_kwargs={"dynamic_axes": {}}`); INT8 calibration needs a batch-1 datamodule.
 - PatchCore holds all training patch features on the GPU (~6 MB/image, doubled while stacking):
   ~350 images max on 8 GB. Use a `good_test/` folder for good test images.
 - Depth is fed to policies as a colourised image with a **fixed** range (`src/sim/depth_color.py`);
-  the real-camera bridge (not written yet) must use the same function and `near`/`far`.
-- Studio's own RealSense driver can enable depth but never records it; depth needs a
-  v4l2loopback bridge (planned) exposing colour + depth as USB cameras.
+  `src/depth_bridge` uses the same function and `near`/`far` from `layout.yaml`.
+- Studio's own RealSense driver can enable depth but never records it, so `src/depth_bridge` republishes
+  colour + aligned depth as v4l2loopback USB cameras. librealsense locks every node of a D415 while
+  streaming, so Studio can't use the D415 colour nodes directly while the bridge runs.
+- The D415 can't measure closer than ~0.3 m: the side camera's lower image is empty until it moves back.
 - The sim plugin keeps scenes in private tables; `lego_scene.py` patches them and is pinned to 0.6.x.
 - Policies trained only in sim won't transfer; mix sim + real episodes. Rotation transfers worst.
 
 ## Status (2026-12-05)
 
-- Done: station setup (drivers script, both arms set up + calibrated, teleop 30 Hz), Anomalib pipeline, synthetic data generator, sim scene with 5 camera streams.
-- Not yet: real image capture, threshold tuning, real-camera depth bridge, orchestrator,
+- Done: station setup (drivers script, both arms set up + calibrated, teleop 30 Hz), Anomalib pipeline, synthetic data generator, sim scene with 5 camera streams, real depth bridge (5 cameras in Studio, ~29 fps).
+- Not yet: real image capture, threshold tuning, orchestrator,
   ACT/SmolVLA training, NPU/iGPU benchmarks on the laptop, wrist camera pose matched to the real one,
   `layout.yaml` measured on the real table.
 - Open question for organizers: is a VLA required, and what is the "Robotics AI Suite" in the rubric?
