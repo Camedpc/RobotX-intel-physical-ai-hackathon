@@ -49,6 +49,15 @@ the orchestrator. Every step needs a timeout and a safe stop.
 - `src/camera_calib/` — wrist camera intrinsics with a ChArUco board (10x7, DICT_6X6_50): locks the
   follower in an overhead pose (raw ticks), saves photos, calibrates. Result in `wrist/` (1280x720,
   RMS 0.66 px); photos are git-ignored. Studio records the wrist cam at 640x480: recalibrate for that.
+  `so101_handeye.py`: eye-in-hand calibration (URDF FK + solvePnP + `cv2.calibrateHandEye`) →
+  `wrist/handeye/handeye.json` (`T_gripper_link_camera`, board/table pose in base). Needs the measured square size.
+- `src/visual_servo/` — wrist-camera visual servoing in the MuJoCo sim: brick detector (edges + corners,
+  works on the real wrist image), PID centring with the camera kept vertical (5-joint DLS IK), descend to
+  TCP 10 cm, wrist-roll scan. `sim_servo.py --runs 20` → 20/20. `real_servo.py` = real arm (URDF kinematics,
+  measured image Jacobian so it works before hand-eye, dry run, safety stops); its `--sim` backend passes
+  18/18 incl. a wrong camera mount. Start pose = `src/visual_servo/start_pose.json` (camera straight down);
+  `--start-is-vertical` (default on the arm before hand-eye) defines "vertical" from that view. Dry run OK
+  on the arm; no moving run yet.
 
 ## Gotchas (learned the hard way)
 
@@ -77,6 +86,9 @@ the orchestrator. Every step needs a timeout and a safe stop.
 - Synthetic-only Anomalib is not usable: PatchCore flags 84-91% of good bricks on varied sets and still
   57% (AUROC 0.74) on 2x2 red studs-up only (`anomaly_data.py --sizes/--colors/--studs-up`). PatchCore beats
   PaDiM everywhere. Train the real detector on real crops from the fixed inspection cameras.
+- The wrist camera is ~33° off the gripper axis: keep the *camera* vertical, not the gripper (a vertical
+  gripper only reaches TCP z < ~10 cm). Vertical-camera poses need x >= ~0.17 m; the jaws hide what is
+  right under the gripper.
 - Policies trained only in sim won't transfer; mix sim + real episodes. Rotation transfers worst.
 
 ## Status (2026-12-05)

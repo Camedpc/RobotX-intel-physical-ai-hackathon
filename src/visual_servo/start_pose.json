@@ -1,0 +1,12 @@
+{
+  "raw_ticks": {
+    "shoulder_pan": 2075,
+    "shoulder_lift": 1719,
+    "elbow_flex": 1898,
+    "wrist_flex": 3178,
+    "wrist_roll": 1015,
+    "gripper": 2398
+  },
+  "note": "Start view for real_servo.py, set by hand on 2026-12-05: wrist camera looking straight down at the table.",
+  "camera_vertical": true
+}

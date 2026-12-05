@@ -31,6 +31,7 @@ PICK (ACT) ─► ROTATE (ACT) ⇄ INSPECT (Anomalib) ─► DECIDE (threshold) 
 - [ERH2026 guide](docs/ERH2026-guide.md) — setup steps for Studio, Modal, Anomalib, and the judging rubric
 - [Station setup](docs/station-setup.md) — drivers, arm motor IDs, calibration, teleop, troubleshooting
 - [Training data](docs/training-data.md) — recorded dataset, trained models, cameras, calibration, and how to download them
+- [Visual servoing](src/visual_servo/README.md) — centre on a brick with the wrist camera, descend, scan (sim)
 - [Camera calibration](src/camera_calib/README.md) — wrist camera intrinsics (ChArUco) and how to redo them
 - [Tools overview](docs/tools-overview.md) — short explainer of each component
 

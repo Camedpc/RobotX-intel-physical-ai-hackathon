@@ -53,4 +53,8 @@ setup/arms.env
 src/depth_bridge/preview/
 
 # Camera calibration photos (~40 MB; kept on the laptop, results are in git)
-src/camera_calib/*/images/
+src/camera_calib/**/images/
+
+# Visual-servo simulation outputs (videos, logs, frames)
+src/visual_servo/sim_out/
+src/visual_servo/real_out/
