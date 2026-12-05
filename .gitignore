@@ -29,6 +29,12 @@ checkpoints/
 *.xml
 *.mp4
 
+# Live app output (recordings with depth + logs, VLA selection)
+perception/recordings/
+perception/selection.json
+perception/roi.json
+perception/colours.json
+
 # OS / editor
 .DS_Store
 Thumbs.db

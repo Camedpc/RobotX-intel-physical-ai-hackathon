@@ -95,14 +95,16 @@ class DepthTest(unittest.TestCase):
         self.assertAlmostEqual(float(np.nanmedian(height[400:450, 500:600])), 0.0, delta=0.004)
         self.assertTrue(np.isnan(height[10, 10]))
 
-    def test_tall_cube_like_object_is_rejected_when_height_is_known(self):
+    def test_a_lifted_cube_is_still_a_cube_but_something_person_sized_is_not(self):
         img = square(blank(), (100, 100), RED)
         det = ColorBlobDetector()
         low = np.zeros((H, W), np.float32)
         low[85:116, 85:116] = 0.03  # brick height
-        tall = low * 5  # 15 cm: a bottle, not a brick
+        lifted = low * 5  # 15 cm up in a gripper: the cube the VLA is manipulating must not be dropped
+        towering = low * 40  # 1.2 m: not a cube
         self.assertEqual(classes(det.detect(img, low).detections), ["cube"])
-        self.assertEqual(det.detect(img, tall).detections, [])
+        self.assertEqual(classes(det.detect(img, lifted).detections), ["cube"])
+        self.assertEqual(det.detect(img, towering).detections, [])
         # missing depth (NaN) never rejects
         self.assertEqual(classes(det.detect(img, np.full((H, W), np.nan, np.float32)).detections), ["cube"])
 
@@ -185,17 +187,32 @@ class OversizedBlobTest(unittest.TestCase):
         """Both bricks stay on the table; a 56 px red blob (3.3x a brick's area) is added."""
         return square(scene(cubes=self.BRICKS), (cx, cy), RED, half=half)
 
-    def test_oversized_blob_does_not_take_over_a_hidden_brick_and_nothing_new_is_spawned(self):
+    def test_oversized_blob_next_to_a_hidden_brick_is_that_brick_carried_and_nothing_new_is_spawned(self):
         tr = SceneTracker(ColorBlobDetector())
         run(tr, scene(cubes=[((100, 100), RED)]), 5)
-        # The brick is hidden under an arm; a 56 px red blob (3.3x its area) sits 50 px away.
+        ref_area = tr.get("cube:1").ref_area
+        # The brick is hidden under an arm; a 56 px red blob (3.3x its area) sits 50 px away: the brick, lifted
+        # toward the camera. It is followed (not ignored) and no brand-new brick is issued.
         hidden = square(blank(), (100, 152), RED, half=28)
         cv2.rectangle(hidden, (60, 60), (140, 118), (0, 0, 0), -1)
         run(tr, hidden, 12)
         t = tr.get("cube:1")
-        self.assertEqual(t.state, TrackState.OCCLUDED)
-        self.assertAlmostEqual(t.centroid[1], 100, delta=2)  # did not jump to the blob
-        self.assertEqual([x.key for x in tr.tracks], ["cube:1"])  # and no brand-new brick
+        self.assertEqual((t.state, t.seen, t.following), (TrackState.VISIBLE, True, True))
+        self.assertAlmostEqual(t.centroid[1], 152, delta=2)  # the outline is on the blob
+        self.assertEqual([x.key for x in tr.tracks], ["cube:1"])  # and no new brick
+        self.assertEqual(t.ref_area, ref_area)  # its usual size is not rewritten by the big view
+        self.assertTrue(any(e["kind"] == "FOLLOW" for e in tr.events) or t.following)
+
+    def test_the_followed_brick_goes_back_to_normal_when_it_is_normal_sized_again(self):
+        tr = SceneTracker(ColorBlobDetector())
+        run(tr, scene(cubes=[((100, 100), RED)]), 5)
+        hidden = square(blank(), (100, 152), RED, half=28)
+        cv2.rectangle(hidden, (60, 60), (140, 118), (0, 0, 0), -1)
+        run(tr, hidden, 4)
+        self.assertTrue(tr.get("cube:1").following)
+        run(tr, scene(cubes=[((120, 170), RED)]), 4)  # put down: back to its usual size
+        t = tr.get("cube:1")
+        self.assertEqual((t.following, t.seen, [x.key for x in tr.tracks]), (False, True, ["cube:1"]))
 
     def test_oversized_blob_carried_away_is_never_promoted_to_a_new_brick(self):
         tr = SceneTracker(ColorBlobDetector())

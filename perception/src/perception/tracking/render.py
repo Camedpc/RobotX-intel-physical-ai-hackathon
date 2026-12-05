@@ -21,22 +21,54 @@ def parse_key(key: str | tuple[ObjectClass, int]) -> tuple[ObjectClass, int]:
     return ObjectClass(cls), int(i)
 
 
-def keep_mask(tracks: Iterable[Track], keep: Iterable[str] | None, dilate_px: int = 3) -> np.ndarray | None:
+def _painted(t: Track) -> np.ndarray | None:
+    """The mask to paint for a kept track, or None when nothing should show.
+
+    Seen: its mask. A bowl the detector lost: its remembered footprint (bowls do not move). A cube that
+    dropped out for a moment (`show_last`, a fraction of a second): its last mask, so it does not blink."""
+    if t.seen:
+        return t.mask
+    if t.cls is ObjectClass.BASKET:
+        return t.ref_mask
+    return t.mask if t.show_last else None
+
+
+def keep_mask(
+    tracks: Iterable[Track], keep: Iterable[str] | None, dilate_px: int = 3, hide: Iterable[str] = ()
+) -> np.ndarray | None:
     """Union of the masks of the kept tracks that are visible in the current frame.
 
-    `keep` is a list like ["cube:3", "basket:1"]; None keeps every track.
-    A kept track that is currently hidden contributes nothing.
+    `keep` is a list like ["cube:3", "basket:1"]; None keeps every track. `hide` lists tracks that are
+    never shown (they are still tracked); hiding wins over keeping.
+    A kept cube that is hidden contributes nothing, except for a short dropout (`TrackerConfig.hold_s`). A kept bowl that the detector lost
+    (arm over it, pale bowl in shadow) is painted from its remembered footprint: bowls do not move,
+    and the masked view must not flicker while the arm works above one.
     """
     keys = None if keep is None else {parse_key(k) for k in keep}
+    hidden = {parse_key(k) for k in hide}
+    tracks = list(tracks)
     mask = None
     for t in tracks:
-        if not t.seen or (keys is not None and (t.cls, t.id) not in keys):
+        if (t.cls, t.id) in hidden or (keys is not None and (t.cls, t.id) not in keys):
+            continue
+        region = _painted(t)
+        if region is None:
             continue
         if mask is None:
-            mask = np.zeros(t.mask.shape, np.uint8)
-        mask[t.mask] = 255
+            mask = np.zeros(region.shape, np.uint8)
+        mask[region] = 255
     if mask is not None and dilate_px > 0:
         mask = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * dilate_px + 1,) * 2))
+    if mask is not None and hidden:
+        # Hiding wins over everything: a hidden brick lying inside a focused bowl is cut out of the bowl.
+        cut = np.zeros(mask.shape, np.uint8)
+        for t in tracks:
+            if (t.cls, t.id) in hidden and t.cls is ObjectClass.CUBE and (r := _painted(t)) is not None:
+                cut[r] = 255
+        if cut.any():
+            if dilate_px > 0:
+                cut = cv2.dilate(cut, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * dilate_px + 1,) * 2))
+            mask[cut > 0] = 0
     return mask
 
 
@@ -47,9 +79,11 @@ def render(
     mode: Mode = "grey",
     dilate_px: int = 3,
     feather_px: float = 2.0,
+    hide: Iterable[str] = (),
 ) -> np.ndarray:
-    """Return `frame` with everything except the kept objects greyed out or blacked out."""
-    mask = keep_mask(tracks, keep, dilate_px)
+    """Return `frame` with everything except the kept objects greyed out or blacked out.
+    Objects in `hide` are greyed out too, even when `keep` is None (everything kept)."""
+    mask = keep_mask(tracks, keep, dilate_px, hide)
     if mask is None:
         mask = np.zeros(frame.shape[:2], np.uint8)
     alpha = mask.astype(np.float32) / 255.0
@@ -154,7 +188,10 @@ def _caption(out: np.ndarray, text: str, org: tuple[int, int], col) -> None:
     cv2.putText(out, text, (x, y), cv2.FONT_HERSHEY_DUPLEX, 0.6, col, 1, cv2.LINE_AA)
 
 
-def _draw_badge(out: np.ndarray, t: Track, col, selected: bool, pos: tuple[int, int, int]) -> None:
+HIDE_COLOUR = (60, 60, 235)  # red slash: "you hid this one from the VLA"
+
+
+def _draw_badge(out: np.ndarray, t: Track, col, selected: bool, pos: tuple[int, int, int], hidden: bool = False) -> None:
     cx, cy, r = pos
     seen = t.seen
     x, y, w, h = _bbox(t)
@@ -176,11 +213,16 @@ def _draw_badge(out: np.ndarray, t: Track, col, selected: bool, pos: tuple[int, 
         caption = f"in basket {t.container}" if t.state is TrackState.IN_BASKET else f"on basket {t.container}"
     if t.ambiguous_with:
         caption += " ?"
+    if hidden:
+        d = int(r * 0.72)
+        cv2.line(out, (cx - d, cy + d), (cx + d, cy - d), (0, 0, 0), 9, cv2.LINE_AA)
+        cv2.line(out, (cx - d, cy + d), (cx + d, cy - d), HIDE_COLOUR, 5, cv2.LINE_AA)
+        caption = (caption + " | masked out").strip(" |")
     if caption:
         _caption(out, caption, (cx + r + 12, cy + 6), col)
 
 
-def _draw_basket_tag(out: np.ndarray, t: Track, col, selected: bool) -> None:
+def _draw_basket_tag(out: np.ndarray, t: Track, col, selected: bool, hidden: bool = False) -> None:
     x, y, w, h = _bbox(t)
     text = f"B{t.id}"
     (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_DUPLEX, 0.9, 2)
@@ -191,18 +233,25 @@ def _draw_basket_tag(out: np.ndarray, t: Track, col, selected: bool) -> None:
     if selected:
         cv2.rectangle(out, (x0 - 3, y0 - 3), (x0 + tw + 19, y0 + th + 17), SELECT_COLOUR, 3, cv2.LINE_AA)
     caption = _STATE_CAPTION[t.state]
+    if hidden:
+        cv2.line(out, (x0, y0 + th + 14), (x0 + tw + 16, y0), HIDE_COLOUR, 4, cv2.LINE_AA)
+        caption = (caption + " | masked out").strip(" |")
     if caption:
         _caption(out, caption, (x0 + tw + 30, y0 + th + 4), col)
 
 
-def draw_debug(frame: np.ndarray, tracks: Iterable[Track], selected: Iterable[str] = ()) -> np.ndarray:
+def draw_debug(
+    frame: np.ndarray, tracks: Iterable[Track], selected: Iterable[str] = (), hidden: Iterable[str] = ()
+) -> np.ndarray:
     """Overlay every track: cubes get a BIG numbered badge (their id), baskets a "B<n>" tag.
 
     The badge colour is the state (green visible, orange hidden under something, red moved away,
     magenta held, cyan in a basket); hidden tracks are drawn at their remembered spot with a dark
-    badge. `selected` keys get a yellow ring."""
+    badge. `selected` keys get a yellow ring; `hidden` keys (masked out of the VLA view but still tracked)
+    get a red slash and a "masked out" caption."""
     out = frame.copy()
     sel = {parse_key(k) for k in selected}
+    hid = {parse_key(k) for k in hidden}
     tracks = list(tracks)
     layout = badge_layout(tracks, frame.shape[:2])
     tracks.sort(key=lambda t: t.cls is ObjectClass.CUBE)  # baskets first, cubes on top
@@ -215,9 +264,9 @@ def draw_debug(frame: np.ndarray, tracks: Iterable[Track], selected: Iterable[st
         else:
             x, y, w, h = cv2.boundingRect(np.ascontiguousarray(t.ref_mask).view(np.uint8))
             cv2.rectangle(out, (x, y), (x + w, y + h), col, 2, cv2.LINE_AA)
-        is_sel = (t.cls, t.id) in sel
+        is_sel, is_hid = (t.cls, t.id) in sel, (t.cls, t.id) in hid
         if t.cls is ObjectClass.CUBE:
-            _draw_badge(out, t, col, is_sel, layout[t.key])
+            _draw_badge(out, t, col, is_sel, layout[t.key], is_hid)
         else:
-            _draw_basket_tag(out, t, col, is_sel)
+            _draw_basket_tag(out, t, col, is_sel, is_hid)
     return out

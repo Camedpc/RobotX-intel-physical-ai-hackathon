@@ -62,18 +62,28 @@ class Track:
     container: int | None = None  # basket id, for cubes
     ref_depth: float | None = None
     uncovered_misses: int = 0
+    covered_misses: int = 0  # consecutive undetected updates with the spot covered (debounces OCCLUDED)
+    following: bool = False  # currently followed through an oversized view (carried toward the camera)
+    speed: float = 0.0  # px/s between its last two detections (0 for a new track)
+    show_last: bool = False  # VISIBLE but undetected for a moment: the masked view still paints its last mask
     held_in_basket_frames: int = 0
     # Set when this id was re-acquired by colour and other lost tracks of the same colour
     # could equally have been it (duplicate bricks). Informational; expires after a while.
     ambiguous_with: tuple[str, ...] = ()
     reclaimed_at: int = -1
     area_hist: deque = field(default_factory=lambda: deque(maxlen=30))  # areas when detected
+    metric_hist: deque = field(default_factory=lambda: deque(maxlen=30))  # area x depth^2 when detected (real size)
 
     @property
     def ref_area(self) -> float:
         """Typical apparent size: the median over recent sightings. Unlike `max_area` it is not
         inflated by one merged or oversized blob, and not deflated by partial occlusion."""
         return float(np.median(self.area_hist)) if self.area_hist else self.area
+
+    @property
+    def ref_metric(self) -> float | None:
+        """Typical real size (pixel area x depth^2, which is perspective-free), or None without depth."""
+        return float(np.median(self.metric_hist)) if self.metric_hist else None
 
     @property
     def key(self) -> str:

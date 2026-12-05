@@ -9,7 +9,13 @@ Toolbar (or the keyboard shortcut in brackets):
   Calibrate [C]     learn permanent clutter + the table plane (arm parked, no hands in view)
   View [V]          Tracking / Masked / Split
   Mask [M]          grey or black out everything that is not selected
-  Select none [X]   click a cube (or its number) or press 1-9 to select; selected cubes stay in colour
+  Reset [X]         clear all focus / hidden marks
+  Click an object   (or press 1-9 for a cube) cycles it: focus -> hidden -> normal. Focused objects are the only ones
+                    in colour; a hidden object is greyed out but still tracked. Several at once is fine.
+                    The choice is written to selection.json (--selection) for the VLA side.
+  Colours [K]       panel listing every colour accepted as a cube: [-] [+] change its tolerance, [x] remove it
+  Add colour [A]    click an object to learn its colour (warns about risky colours); saved to colours.json
+  Camera [L]        lock the RealSense's exposure / gain / white balance (press again for auto)
   Quit [Q]
 
 Source defaults to the RealSense camera; a video file or camera index also works.
@@ -33,6 +39,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("source", nargs="?", default="realsense", help="realsense[:serial] (default), video path, or camera index")
     ap.add_argument("--roi", type=Path, default=HERE / "roi.json", help="where the ROI polygon is stored")
+    ap.add_argument("--selection", type=Path, default=HERE / "selection.json", help="where the focus / hidden choice is written for the VLA")
+    ap.add_argument("--colours", type=Path, default=HERE / "colours.json", help="where the cube colour list is stored")
     ap.add_argument("--out-dir", type=Path, default=HERE / "recordings", help="where recordings are saved")
     ap.add_argument("--no-hackathon", action="store_true", help="do not use the hackathon colour preset")
     ap.add_argument("--max-width", type=int, default=1600, help="scale the window down to this width if wider")
@@ -41,6 +49,11 @@ def main() -> None:
     ap.add_argument("--height", type=int, default=720, help="RealSense only")
     ap.add_argument("--fps", type=int, default=30, help="RealSense only; also the recording frame rate")
     ap.add_argument("--no-reset", action="store_true", help="RealSense only: skip the hardware reset")
+    ap.add_argument("--lock-camera", action="store_true",
+                    help="RealSense only: freeze exposure / gain / white balance at what the auto modes chose after ~1.5 s")
+    ap.add_argument("--exposure", type=float, help="RealSense only: fixed exposure in microseconds (locks the camera)")
+    ap.add_argument("--gain", type=float, help="RealSense only: fixed gain (locks the camera)")
+    ap.add_argument("--white-balance", type=float, help="RealSense only: fixed white balance in Kelvin (locks the camera)")
     ap.add_argument("--max-frames", type=int, default=None, help="stop after N frames (for testing)")
     args = ap.parse_args()
 
@@ -49,8 +62,11 @@ def main() -> None:
     worker = Worker(tracker)
     worker.start()
     app = LiveApp(tracker, detector, worker, roi_path=args.roi, out_dir=args.out_dir,
-                  fps=args.fps, max_width=args.max_width, mask_mode=args.mask)
-    rs_kwargs = dict(width=args.width, height=args.height, fps=args.fps, reset=not args.no_reset)
+                  fps=args.fps, max_width=args.max_width, mask_mode=args.mask, selection_path=args.selection,
+                  colours_path=args.colours)
+    rs_kwargs = dict(width=args.width, height=args.height, fps=args.fps, reset=not args.no_reset,
+                     exposure_us=args.exposure, gain=args.gain, white_balance=args.white_balance,
+                     lock_after_frames=int(1.5 * args.fps) if args.lock_camera else None)
     try:
         with open_source(args.source, 1, **rs_kwargs) as src:
             app.run(islice(src, args.max_frames) if args.max_frames else src)

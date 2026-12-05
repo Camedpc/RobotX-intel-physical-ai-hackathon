@@ -106,17 +106,19 @@ class LiveAppTest(unittest.TestCase):
         self.assertFalse(np.array_equal(raw, tracked))  # the tracked video has the overlay on it
 
     # selection
-    def test_click_cube_selects_and_toggles_and_number_keys_work(self):
+    def test_click_cycles_focus_hidden_normal_and_number_keys_work(self):
         c1 = self.tr.get("cube:1").centroid
         self.click_view(*c1)
-        self.assertEqual(self.app.selected, {"cube:1"})
+        self.assertEqual((self.app.selected, self.app.hidden), ({"cube:1"}, set()))  # focus
         self.click_view(*c1)
-        self.assertEqual(self.app.selected, set())
+        self.assertEqual((self.app.selected, self.app.hidden), (set(), {"cube:1"}))  # hidden
+        self.click_view(*c1)
+        self.assertEqual((self.app.selected, self.app.hidden), (set(), set()))  # normal again
         self.app.on_key(ord("2"))
         self.app.on_key(ord("3"))
         self.assertEqual(self.app.selected, {"cube:2", "cube:3"})
         self.press_button("clear_sel")
-        self.assertEqual(self.app.selected, set())
+        self.assertEqual((self.app.selected, self.app.hidden), (set(), set()))
 
     def test_masked_view_keeps_only_selected_in_colour(self):
         self.app.on_key(ord("1"))
@@ -210,6 +212,15 @@ class LiveAppTest(unittest.TestCase):
         self.assertIn("Saved 3 videos", self.app._toast[0])
 
     # calibrate
+    def test_calibrate_restarts_tracking_with_fresh_ids(self):
+        self.assertEqual(len(self.tr.tracks), 3)
+        self.app._latest = (self.img, None)
+        self.press_button("calibrate")
+        self.assertEqual(self.tr.tracks, [])  # stale tracks are gone ...
+        self.assertIn("tracking restarted", self.app._toast[0])
+        run(self.tr, self.img, 5)
+        self.assertEqual(sorted(t.key for t in self.tr.tracks), ["cube:1", "cube:2", "cube:3"])  # ... and ids start again
+
     def test_calibrate_button_uses_the_latest_frame(self):
         self.press_button("calibrate")
         self.assertIn("No camera frame", self.app._toast[0])
