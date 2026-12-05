@@ -52,8 +52,9 @@ setup/arms.env
 # Depth bridge snapshots (bridge.py --preview)
 src/depth_bridge/preview/
 
-# Camera calibration photos (~40 MB; kept on the laptop, results are in git)
+# Camera calibration photos (the wrist intrinsics photos are kept in git, ~40 MB, to re-run the calibration)
 src/camera_calib/**/images/
+!src/camera_calib/wrist/images/
 
 # Visual-servo simulation outputs (videos, logs, frames)
 src/visual_servo/sim_out/

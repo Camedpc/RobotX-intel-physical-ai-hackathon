@@ -183,3 +183,54 @@ The brick in that run lay upside down (hollow side up); the outline is jagged bu
    raise `--ki` a little.
 4. Run `camera_calib/so101_handeye.py` (needs the board's measured square size). After that the camera is
    made exactly vertical and the mount check should read a few degrees.
+
+## Continue on another computer
+
+Everything needed is in this branch (`wrist-camera-visual-servo`):
+
+| What | File | Specific to |
+|---|---|---|
+| Arm calibration (ticks ↔ degrees, ranges) | `setup/calibration/erh_follower.json` | **this** follower arm |
+| Kinematics (URDF) | `src/camera_calib/so101_new_calib.urdf` | SO-101 |
+| Wrist camera intrinsics (1280x720, RMS 0.66 px) | `src/camera_calib/wrist/camera_intrinsics.yaml` / `.json` | **this** camera + lens |
+| ChArUco photos behind the intrinsics (32) | `src/camera_calib/wrist/images/` | re-run `so101_charuco_calibration.py calibrate` |
+| Start pose (camera straight down) | `src/visual_servo/start_pose.json` | this arm + mount |
+| Camera mount (hand-eye) | `src/camera_calib/wrist/handeye/handeye.json` | **not done yet**: sim default + `--start-is-vertical` |
+| Real-arm runs (logs + videos) | [`recordings/`](recordings/README.md) | for offline analysis |
+
+Setup (Linux or macOS, needs [uv](https://docs.astral.sh/uv/)):
+
+```bash
+git clone https://github.com/Camedpc/RobotX-intel-physical-ai-hackathon.git
+cd RobotX-intel-physical-ai-hackathon && git switch wrist-camera-visual-servo
+(cd src/sim && uv sync)
+```
+
+Without the arm, work against the sim (same controller code as on the arm). `MUJOCO_GL=egl` is for
+headless Linux; on macOS leave it out.
+
+```bash
+MUJOCO_GL=egl uv run --project src/sim python src/visual_servo/real_servo.py --sim --runs 4 --sim-mount-error 180 --start-is-vertical
+```
+
+```bash
+MUJOCO_GL=egl uv run --project src/sim python src/visual_servo/sim_servo.py --runs 20
+```
+
+With the arm plugged into the other computer: same commands as above (`uv run src/visual_servo/real_servo.py
+--port <port> --video`). The serial port can differ (`/dev/ttyACM*` on Linux, `/dev/tty.usbmodem*` on
+macOS); on Linux the wrist camera is found by its USB id (`--camera wrist`), on macOS pass its index (`--camera 1`). Stop Studio from
+using the follower first.
+
+### What to improve next
+
+1. **Test the sag compensation on the arm** (TCP should read 10.0 cm at the end, camera tilt < 1°). The
+   sim has no gravity sag, so it doesn't exercise it. If it hunts, lower `--sag-comp`.
+2. **Sag at the start pose**: the move to the start pose sends raw ticks without compensation (run 2
+   started at 15.1 cm instead of 16.0).
+3. **Hand-eye calibration** (`camera_calib/so101_handeye.py`, needs the board's measured square size):
+   gives the real camera mount, exact vertical, and a meaningful mount check.
+4. **Detector on an upside-down brick**: the outline is jagged (hollow side up); a convex-hull or
+   `minAreaRect` of the coloured blob would give a steadier centre.
+5. **Add gravity sag to the `--sim` backend** (e.g. an offset proportional to the gravity torque) so
+   the compensation can be tuned without the arm.
