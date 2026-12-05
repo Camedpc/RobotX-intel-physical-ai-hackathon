@@ -105,6 +105,41 @@ class HullFill(unittest.TestCase):
         self.assertTrue(h[195, 290])
 
 
+class QuadFill(unittest.TestCase):
+    TRUE = np.zeros((200, 200), np.uint8)
+    cv2.fillPoly(TRUE, [np.array([[40, 60], [150, 40], [170, 150], [60, 170]], np.int32)], 1)
+    TRUE = TRUE.astype(bool)
+
+    def iou(self, a):
+        return (a & self.TRUE).sum() / (a | self.TRUE).sum()
+
+    def test_cut_corner_of_a_parallelogram_is_restored(self):
+        m = self.TRUE.astype(np.uint8)
+        cv2.fillPoly(m, [np.array([[110, 30], [180, 30], [180, 100]], np.int32)], 0)   # big diagonal bite off one corner
+        m = m.astype(bool)
+        q, used = cc.quad_fill(m)
+        self.assertTrue(used)
+        self.assertGreater(self.iou(q), self.iou(cc.hull_fill(m)) + 0.02)               # better than the plain hull
+        self.assertGreater(self.iou(q), 0.97)
+
+    def test_hexagon_outline_falls_back_to_the_hull(self):
+        hx = np.zeros((200, 200), np.uint8)
+        cv2.fillPoly(hx, [np.array([[100, 20], [170, 60], [170, 130], [100, 170], [30, 130], [30, 60]], np.int32)], 1)
+        q, used = cc.quad_fill(hx.astype(bool))
+        self.assertFalse(used)
+        self.assertEqual(int(q.sum()), int(cc.hull_fill(hx.astype(bool)).sum()))
+
+    def test_enclosing_quad_has_four_corners(self):
+        poly = np.array([[124, 45], [157, 78], [169, 149], [60, 168], [41, 61]], float)
+        self.assertEqual(len(cc.enclosing_quad(poly)), 4)
+
+    def test_estimate_hue_finds_red(self):
+        f = np.full((100, 100, 3), 225, np.uint8)
+        cv2.rectangle(f, (30, 30), (70, 70), (60, 30, 200), -1)
+        h = cc.estimate_hue(f, 50, 50, 1600)
+        self.assertTrue(h is not None and (h > 165 or h < 8))
+
+
 class TightCrop(unittest.TestCase):
     def test_background_gripper_and_bowl_are_gone_but_glare_stays(self):
         f, m = make()

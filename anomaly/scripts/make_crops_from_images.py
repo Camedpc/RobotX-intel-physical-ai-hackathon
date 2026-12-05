@@ -21,7 +21,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cube_crop import cube_mask, hull_fill, solidity, tight_crop  # noqa: E402
+from cube_crop import cube_mask, hull_fill, quad_fill, solidity, tight_crop  # noqa: E402
 from make_dataset import COLOURS, Detector  # noqa: E402
 
 
@@ -39,6 +39,8 @@ def main(argv: list[str] | None = None) -> dict:
     ap.add_argument("--min-area", type=float, default=0.45)
     ap.add_argument("--max-area", type=float, default=2.2)
     ap.add_argument("--keep-edge", action="store_true")
+    ap.add_argument("--shape", choices=["hull", "quad"], default="hull", help="silhouette: convex hull (default) or enclosing quadrilateral (pale bricks)")
+    ap.add_argument("--no-pale", action="store_true", help="hull mode: keep pale pixels in hull corners (cream / white bricks)")
     ap.add_argument("--no-hull", action="store_true")
     args = ap.parse_args(argv)
 
@@ -82,8 +84,10 @@ def main(argv: list[str] | None = None) -> dict:
         if args.min_solidity > 0 and solidity(mask) < args.min_solidity:
             stats["ragged"] += 1
             continue
-        if not args.no_hull:
-            mask = hull_fill(mask, frame=frame)
+        if args.shape == "quad":
+            mask, _ = quad_fill(mask)
+        elif not args.no_hull:
+            mask = hull_fill(mask, frame=None if args.no_pale else frame)
         crop, _ = tight_crop(frame, mask, args.size, args.margin)
         cands.append((p, float(mask.sum()), crop))
     if cands:

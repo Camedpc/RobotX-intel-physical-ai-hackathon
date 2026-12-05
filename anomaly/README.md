@@ -43,6 +43,7 @@ Developed with anomalib 2.8.0 / torch 2.15 on macOS (CPU); the hackathon laptop 
 | [`scripts/make_dataset.py`](docs/make_dataset.md) | **video -> dataset.** Finds the cube by colour (or from a perception tracker id), cuts consistent square crops, drops missing / half-hidden / blurred / duplicate frames, splits whole time blocks into `good/` and `test_good/`, writes `manifest.json` and `preview.jpg`. Also holds `crop_square`, the crop recipe to reuse at inference |
 | `scripts/cube_crop.py` | **cube-only crops (v2).** Segments the brick by colour, fills glare holes inside it, crops tight and paints everything else (table, gripper, hand, bowls) one grey. Also the centre-zone mask and `zone_score` used for decisions. Import it at inference too |
 | `scripts/make_crops_from_images.py` | the same tight-crop recipe for **folders of PNG frames** (datasets that come as still images, e.g. `anomaly_images/<camera>/good|defect`); `--prefix ep004 ep005` selects episodes; reports what each filter dropped |
+| `scripts/visualize_video.py` | runs the whole pipeline on a video and draws every step (colour masks, silhouette, crop, centre zone, anomaly map, timeline, gallery, annotated video) - [docs/visualize_video.md](docs/visualize_video.md) |
 | `scripts/aggregate.py` | combines per-frame scores into one decision per window of frames / per clip ([docs/aggregate.md](docs/aggregate.md)); reads the `scores.csv` that `score.py` now writes |
 | `scripts/make_fake_defects.py` | adds a synthetic dot / glare / missing chunk / wrong-colour stain / scratch to each `test_good/` crop -> `defect/` (smoke test only). On tight crops the flaw lands near the centre of the brick and never on the grey background |
 | `scripts/train.py` | `Folder` datamodule + `Padim` or `Patchcore`, `Engine.fit`, evaluates, saves `model.ckpt`; `--export-openvino` also writes `model.xml` |
@@ -134,6 +135,28 @@ dataset's own good red episodes 004+005 (393 crops) tested on episode 012 scored
 (small pose coverage), glare on glossy studs (the top false alarms), labels per episode (many defect frames do not show the marked face),
 white marks near the silhouette edge are cut away by the pale-pixel rule of `hull_fill`, and gripper tips notch the outline.
 Picture: `docs/pictures/real360_red_side_by_side.jpg` (model trained on the two episodes).
+
+## Crop silhouette options and the pale-brick problem
+
+`make_dataset.py` / `make_crops_from_images.py` fill the brick silhouette in one of two ways: `--shape hull` (default, convex hull of the colour mask; pale unsaturated pixels in hull
+corners are not added, to keep a white arm out) or `--shape quad` (the brick is about a parallelogram, so the hull is reduced to an **enclosing quadrilateral** that restores cut-off corners and
+edges; it falls back to the hull when the outline is not quad-like, e.g. a tilted view with three faces). `--no-pale` switches the pale rule off in hull mode.
+**Pale bricks (cream) need `--shape quad`**: with the pale rule the cream crops had chewed outlines (`docs/pictures/cream_hull_vs_quad_crops.jpg`), and AUROC for a bank of episode 016 tested on 017 vs 024-026
+went from 0.28 to 0.70 (PaDiM) and 0.41 to 0.54 (PatchCore). Green and red stay on `hull`.
+
+## Where we stand, and what went wrong on the way (honest summary)
+
+**Best result on real defects so far**: the flip-side green bank (`wrist_green_patchcore_ab`: PatchCore, resnet18, coreset 2 %, tight + hull crops, flip-side episodes 0-22) on the real black marks of
+episode 023 against good 021-022 of `videos_per_episode_with_good_defect`: centre-zone AUROC **0.80 per frame, 0.89 with a 2 s window mean, 0.93 with 3 s**. Re-run from a clean checkout of commit
+`ca9f55f`: identical with the saved bank, 0.793 / 0.892 / 0.932 after retraining from scratch (`docs/pictures/best_point_green_*.jpg`). This is the number to beat.
+
+What held up: tight brick-only crops (+0.04 AUROC and +17-21 points of defects caught for PatchCore on whole held-out episodes), PatchCore over PaDiM (the biggest single gain), window averaging.
+What did not, or was never validated on real defects:
+- Fake-defect numbers (0.97-0.998) did not predict real behaviour (about 0.5 on the real 360-inspecting defects, 0.8 on the real black marks). Judge on real defects with whole episodes held out.
+- The pale-pixel rule broke cream bricks (fixed by `--shape quad`).
+- Single-episode banks were worse than the earlier flip-side bank; adding the 360 cream episodes (mostly studs-up views) did not add the hollow-underside views that dominate the good test episode, so cream
+  stays near chance (0.50 PatchCore, 0.43 PaDiM per frame with that wider bank). The bank must cover every view the camera shows, especially the hollow underside.
+- The centre-zone score was never compared with the whole-image score on real marks (on real green: 0.77 whole image vs 0.80 zone); marks at corners (episode 026) sit outside the zone.
 
 ## Limits
 
