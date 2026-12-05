@@ -34,7 +34,7 @@ def tile(items, n, size, title, colour):
     return np.vstack([bar, np.hstack(row)])
 
 
-def histogram(good, bad, w, h=170):
+def histogram(good, bad, w, h=170, bad_label="defects"):
     img = np.full((h, w, 3), 255, np.uint8)
     bins = np.linspace(0, 1, 26)
     for vals, col in ((good, (80, 160, 60)), (bad, (60, 60, 210))):
@@ -45,7 +45,7 @@ def histogram(good, bad, w, h=170):
             ov = img.copy()
             cv2.rectangle(ov, (x0, h - 28), (x1 - 1, h - 28 - int((h - 50) * c / top)), col, -1)
             img = cv2.addWeighted(ov, 0.6, img, 0.4, 0)
-    cv2.putText(img, "anomaly score 0 -> 1   green = good (held out)   red = fake defects", (40, 18),
+    cv2.putText(img, f"anomaly score 0 -> 1   green = good (held out)   red = {bad_label}", (40, 18),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1, cv2.LINE_AA)
     cv2.line(img, (40, h - 28), (w - 20, h - 28), (0, 0, 0), 1)
     return img
@@ -56,6 +56,7 @@ def main() -> None:
     ap.add_argument("--overlays", default="outputs/padim")
     ap.add_argument("--good", default="test_good")
     ap.add_argument("--bad", default="defect")
+    ap.add_argument("--bad-label", default="DEFECTS", help="name for the defect group in the titles, e.g. 'FAKE DEFECTS' or 'REAL DEFECTS'")
     ap.add_argument("--n", type=int, default=8)
     ap.add_argument("--size", type=int, default=160)
     a = ap.parse_args()
@@ -63,11 +64,11 @@ def main() -> None:
     good, bad = load(root / a.good), load(root / a.bad)
     w = a.n * a.size
     sheet = np.vstack([
-        histogram([s for s, _ in good], [s for s, _ in bad], w),
+        histogram([s for s, _ in good], [s for s, _ in bad], w, bad_label=a.bad_label.lower()),
         tile(good, a.n, a.size, "GOOD held-out: lowest scores (model is happy)", (120, 255, 120)),
         tile(good[::-1], a.n, a.size, "GOOD held-out: highest scores (false alarms - what looks unusual?)", (120, 255, 120)),
-        tile(bad[::-1], a.n, a.size, "FAKE DEFECTS: highest scores (caught)", (120, 120, 255)),
-        tile(bad, a.n, a.size, "FAKE DEFECTS: lowest scores (missed)", (120, 120, 255)),
+        tile(bad[::-1], a.n, a.size, f"{a.bad_label}: highest scores (caught)", (120, 120, 255)),
+        tile(bad, a.n, a.size, f"{a.bad_label}: lowest scores (missed)", (120, 120, 255)),
     ])
     out = root / "summary.png"
     cv2.imwrite(str(out), sheet)

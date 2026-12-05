@@ -103,6 +103,15 @@ def main() -> None:
                 if img is not None and r["map"] is not None:
                     cv2.imwrite(str(d / f"{r['zone']:.3f}_{r['path'].stem}.png"), overlay(img, r["map"], vmax))
 
+    import csv
+    Path(args.out).mkdir(parents=True, exist_ok=True)
+    with open(Path(args.out) / "scores.csv", "w", newline="") as fh:  # per-frame scores, for aggregate.py
+        w = csv.writer(fh)
+        w.writerow(["folder", "name", "score", "zone"])
+        for name, rows in results.items():
+            for r in rows:
+                w.writerow([name, r["path"].stem, f"{r['score']:.5f}", f"{r['zone']:.5f}"])
+
     names = list(results)
     if len(names) >= 2:
         bad_rows = [r for n in names[1:] for r in results[n]]

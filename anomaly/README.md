@@ -42,6 +42,8 @@ Developed with anomalib 2.8.0 / torch 2.15 on macOS (CPU); the hackathon laptop 
 | --- | --- |
 | [`scripts/make_dataset.py`](docs/make_dataset.md) | **video -> dataset.** Finds the cube by colour (or from a perception tracker id), cuts consistent square crops, drops missing / half-hidden / blurred / duplicate frames, splits whole time blocks into `good/` and `test_good/`, writes `manifest.json` and `preview.jpg`. Also holds `crop_square`, the crop recipe to reuse at inference |
 | `scripts/cube_crop.py` | **cube-only crops (v2).** Segments the brick by colour, fills glare holes inside it, crops tight and paints everything else (table, gripper, hand, bowls) one grey. Also the centre-zone mask and `zone_score` used for decisions. Import it at inference too |
+| `scripts/make_crops_from_images.py` | the same tight-crop recipe for **folders of PNG frames** (datasets that come as still images, e.g. `anomaly_images/<camera>/good|defect`); `--prefix ep004 ep005` selects episodes; reports what each filter dropped |
+| `scripts/aggregate.py` | combines per-frame scores into one decision per window of frames / per clip ([docs/aggregate.md](docs/aggregate.md)); reads the `scores.csv` that `score.py` now writes |
 | `scripts/make_fake_defects.py` | adds a synthetic dot / glare / missing chunk / wrong-colour stain / scratch to each `test_good/` crop -> `defect/` (smoke test only). On tight crops the flaw lands near the centre of the brick and never on the grey background |
 | `scripts/train.py` | `Folder` datamodule + `Padim` or `Patchcore`, `Engine.fit`, evaluates, saves `model.ckpt`; `--export-openvino` also writes `model.xml` |
 | `scripts/score.py` | `Engine.predict` over folders; per-folder table, AUROC for the whole image and for the **centre zone**, heatmap overlays |
@@ -51,6 +53,9 @@ Developed with anomalib 2.8.0 / torch 2.15 on macOS (CPU); the hackathon laptop 
 
 ## Documentation
 
+- [docs/MODELS.md](docs/MODELS.md) - the trained models (PatchCore checkpoints are NOT in git, packed in a zip), what each was trained on, how to use / rebuild them on another computer.
+- [docs/aggregate.md](docs/aggregate.md) - window / clip decisions.
+- [docs/pictures/](docs/pictures/) - result pictures (side by side: original pixels | anomaly map).
 - [docs/make_dataset.md](docs/make_dataset.md) - how to film the video, what the tool does, colour options, several objects,
   using the perception tracker, all options, using the same crop recipe at inference, troubleshooting.
 
@@ -112,6 +117,23 @@ Centre-zone AUROC, resnet18, PatchCore coreset 2 %:
 | PatchCore | tight | 0.998 | 0.97 |
 
 Tight crops help with both models; PatchCore beats PaDiM. Still fake defects only; about 110-120 held-out crops per colour.
+
+### New videos with real black marks (`videos_per_episode_with_good_defect`, episodes 016-026, wrist camera)
+
+Labels inferred from the frames (no label file): good = 016-017 cream, 018-020 red, 021-022 green; defect = black marker patches on
+023 (green) and 024-026 (cream). With the **earlier flip-side green bank** (no retraining) the anomaly map lands exactly on the
+black marks; centre-zone AUROC per frame 0.80 (PatchCore) / 0.78 (PaDiM), 0.89 with a 2 s window mean. The built-in Anomalib
+threshold is useless on new footage (flags 94/132 good crops). Cream and red were not scored (no cream bank from the flip-side
+data). Next planned: build the bank from the new good episodes of the same colour and test on episodes the bank never saw.
+Pictures: `docs/pictures/new_green_side_by_side.jpg`, `new_green_window_timeline.jpg`.
+
+### 360-inspecting wrist frames (real defects ep013-015: white marks / broken corner, red brick) - negative result
+
+Models trained on the flip-side red episodes did not transfer (AUROC about 0.5, 374/601 good crops flagged); even a PatchCore trained on this
+dataset's own good red episodes 004+005 (393 crops) tested on episode 012 scored about 0.5. Reasons: only three red good episodes
+(small pose coverage), glare on glossy studs (the top false alarms), labels per episode (many defect frames do not show the marked face),
+white marks near the silhouette edge are cut away by the pale-pixel rule of `hull_fill`, and gripper tips notch the outline.
+Picture: `docs/pictures/real360_red_side_by_side.jpg` (model trained on the two episodes).
 
 ## Limits
 
