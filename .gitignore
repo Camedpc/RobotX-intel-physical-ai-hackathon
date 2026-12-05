@@ -45,3 +45,6 @@ openvino_cache/
 
 # MuJoCo scene generated from src/sim/layout.yaml
 src/sim/scenes/
+
+# Station-specific arm ports
+setup/arms.env

@@ -28,6 +28,7 @@ camera ─► Anomalib (good / defective) ─► choose instruction ─► VLA p
 
 - [Challenge instructions](docs/challenge-instructions.md) — what Intel expects
 - [ERH2026 guide](docs/ERH2026-guide.md) — setup steps for Studio, Modal, Anomalib, and the judging rubric
+- [Station setup](docs/station-setup.md) — drivers, arm motor IDs, calibration, teleop, troubleshooting
 - [Tools overview](docs/tools-overview.md) — short explainer of each component
 
 ## Judging rubric (summary)
@@ -45,6 +46,7 @@ camera ─► Anomalib (good / defective) ─► choose instruction ─► VLA p
 docs/          documentation
 src/anomaly/   Anomalib defect detection: capture, train (Intel XPU / CUDA / CPU), OpenVINO inference
 src/sim/       MuJoCo copy of our table for Physical AI Studio, and synthetic brick images for Anomalib
+setup/         station setup: Intel drivers, SO-101 motor IDs, calibration, teleop (arm.sh)
 ```
 
 ## Quickstart on the Intel laptop

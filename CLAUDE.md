@@ -7,7 +7,7 @@ creativity — 25 points each. Challenge docs: `docs/`.
 
 ## Hardware
 
-- Intel Core Ultra X9 388H laptop (Ubuntu 26.04, NPU + Arc iGPU drivers preinstalled) commands the
+- Intel Core Ultra X9 388H laptop (Ubuntu 26.04; GPU/NPU user-space drivers are NOT preinstalled: `setup/setup_host.sh`) commands the
   robot and trains Anomalib on its iGPU (XPU). VLA/ACT policies train on Modal (NVIDIA, $100 credit each).
 - SO-101 leader + follower, wrist camera, RealSense D415 on a tall tripod (`overhead`, has depth),
   a second depth camera on a mini tripod across the table (`side`), three plates (blue, orange, purple).
@@ -42,6 +42,9 @@ Every step needs a timeout and a safe stop.
 
 ## Gotchas (learned the hard way)
 
+- Station/arm setup and its pitfalls: `docs/station-setup.md`. Arms are calibrated as `erh_follower` /
+  `erh_leader` (lerobot 0.7 from Studio's backend venv); reuse those ids in Studio. Follower 12 V, leader 5 V.
+
 - Anomalib export with default dynamic shapes bakes in batch 2: always export static
   (`input_size` + `onnx_kwargs={"dynamic_axes": {}}`); INT8 calibration needs a batch-1 datamodule.
 - PatchCore holds all training patch features on the GPU (~6 MB/image, doubled while stacking):
@@ -55,7 +58,7 @@ Every step needs a timeout and a safe stop.
 
 ## Status (2026-12-05)
 
-- Done: Anomalib pipeline, synthetic data generator, sim scene with 5 camera streams.
+- Done: station setup (drivers script, both arms set up + calibrated, teleop 30 Hz), Anomalib pipeline, synthetic data generator, sim scene with 5 camera streams.
 - Not yet: real image capture, threshold tuning, real-camera depth bridge, orchestrator,
   ACT/SmolVLA training, NPU/iGPU benchmarks on the laptop, wrist camera pose matched to the real one,
   `layout.yaml` measured on the real table.
