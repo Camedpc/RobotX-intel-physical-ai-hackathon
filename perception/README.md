@@ -46,6 +46,33 @@ Frames are BGR uint8 plus depth in float32 **metres**, aligned to colour. The ma
 `tests/test_realsense_source.py` checks our logic against a fake driver; the real hardware path has
 only been exercised through the original scripts, not through `RealSenseSource` yet.
 
+## Live app (`scripts/live_app.py`)
+
+The easy way to use everything: one window with a toolbar, the camera view and a status bar.
+
+```bash
+sudo env PYTHONPATH=<repo>/perception/src <venv>/bin/python <repo>/perception/scripts/live_app.py
+```
+
+| Control | What it does |
+| --- | --- |
+| cube numbers | every cube gets a big number badge (its id, 1-9), coloured by state: green visible, orange hidden, red moved away, magenta held, cyan in a basket. Baskets are tagged `B1`, `B2`... Badges are placed so they do not overlap |
+| click a cube / its badge, or press `1`-`9` | select it (yellow ring). The Masked view then shows only the selected objects in colour, the rest grey or black |
+| `Record` `[R]` | saves `rec_<time>_raw.mp4` (camera), `_tracked.mp4` (overlay) and `_masked.mp4` (selection) to `recordings/`, at a constant frame rate so they play at real speed |
+| `Draw ROI` `[O]` | click the corners of the table area on the live view; `Enter` or right-click finishes, `Backspace` undoes, `Esc` cancels. Applied immediately, saved to `roi.json`, loaded on the next start. `Clear ROI` removes it |
+| `Calibrate` `[C]` | learn permanent clutter and (with depth) the table plane. Clear the table of hands first |
+| `View` `[V]` | Tracking / Masked / Split |
+| `Mask` `[M]` | grey or black background in the masked view |
+| `Select none` `[X]`, `Quit` `[Q]` | |
+
+Cube numbers are track ids, which are never reused: a cube that is lost and found again keeps its
+number, but a spurious detection would use up a number (and could show as 10+). `live_app.py` also
+takes a video file or camera index instead of the RealSense, `--no-hackathon` (generic colour
+settings), `--out-dir`, `--roi PATH`, `--max-width`.
+
+The window is OpenCV only (no GUI toolkit). `perception/app/live_app.py` keeps all behaviour in
+`on_mouse` / `on_key` / `compose`, which `tests/test_app.py` drives without a window.
+
 ## Tracking
 
 ```python

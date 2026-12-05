@@ -21,7 +21,7 @@ Recommended for the hackathon scene:  --hackathon [--roi roi.json]
 from __future__ import annotations
 
 import argparse
-import dataclasses
+
 import threading
 import time
 from pathlib import Path
@@ -29,6 +29,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from perception.app import Worker, calibrate
 from perception.sources import exit_cleanly, open_source
 from perception.tracking import ColorBlobConfig, ColorBlobDetector, SceneTracker, draw_debug, load_roi, render
 
@@ -36,63 +37,6 @@ from perception.tracking import ColorBlobConfig, ColorBlobDetector, SceneTracker
 def label(img, text, org, scale=0.6):
     cv2.putText(img, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 3, cv2.LINE_AA)
     cv2.putText(img, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), 1, cv2.LINE_AA)
-
-
-def calibrate(tracker: SceneTracker, color, depth) -> str:
-    """Calibrate with depth if possible, else colour only. Returns what was learned."""
-    if depth is not None:
-        try:
-            tracker.calibrate(color, depth)
-            return "calibrated (colour + depth table plane)"
-        except ValueError as e:  # e.g. not enough valid depth to fit the plane
-            tracker.calibrate(color, None)
-            return f"calibrated colour-only ({e})"
-    tracker.calibrate(color, None)
-    return "calibrated (colour only)"
-
-
-class Worker(threading.Thread):
-    """Runs tracker.update on the newest submitted frame; older unprocessed frames are dropped."""
-
-    def __init__(self, tracker: SceneTracker):
-        super().__init__(daemon=True)
-        self.tracker = tracker
-        self.lock = threading.Lock()  # guards the tracker (update vs calibrate)
-        self._cv = threading.Condition()
-        self._pending = None
-        self._halt = False
-        self.snapshot: list = []
-        self.update_ms = 0.0
-        self.updates = 0
-
-    def submit(self, color, depth) -> None:
-        with self._cv:
-            self._pending = (color, depth)
-            self._cv.notify()
-
-    def stop(self) -> None:
-        with self._cv:
-            self._halt = True
-            self._cv.notify()
-        self.join(timeout=2)
-
-    def run(self) -> None:
-        while True:
-            with self._cv:
-                while self._pending is None and not self._halt:
-                    self._cv.wait()
-                if self._halt:
-                    return
-                color, depth = self._pending
-                self._pending = None
-            t0 = time.perf_counter()
-            with self.lock:
-                self.tracker.update(color, depth)
-                snap = [dataclasses.replace(t) for t in self.tracker.tracks]  # shallow copies, safe to draw from
-            dt = (time.perf_counter() - t0) * 1000
-            self.snapshot = snap
-            self.update_ms = dt if self.updates == 0 else 0.8 * self.update_ms + 0.2 * dt
-            self.updates += 1
 
 
 def main() -> None:
