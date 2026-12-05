@@ -1,0 +1,6 @@
+# make_dataset.py / make_fake_defects.py / montage.py need only these two:
+numpy
+opencv-python-headless
+
+# train.py / score.py also need Anomalib (pulls in torch). On the Intel laptop use "anomalib[openvino,xpu]" instead.
+anomalib
