@@ -49,6 +49,8 @@ the orchestrator. Every step needs a timeout and a safe stop.
 - `src/camera_calib/` — wrist camera intrinsics with a ChArUco board (10x7, DICT_6X6_50): locks the
   follower in an overhead pose (raw ticks), saves photos, calibrates. Result in `wrist/` (1280x720,
   RMS 0.66 px); photos are git-ignored. Studio records the wrist cam at 640x480: recalibrate for that.
+- `src/policy_data/clean_dataset.py` — cleans a Studio (LeRobot v3) dataset: drops episodes, trims
+  idle start/end frames, `--max-pause` shortens pauses inside episodes (re-encodes AV1). Run with lerobot's Python.
 
 ## Gotchas (learned the hard way)
 
