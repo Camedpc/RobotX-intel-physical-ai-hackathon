@@ -1,0 +1,32 @@
+[project]
+name = "robotx-policy-data"
+version = "0.1.0"
+description = "Inspect and clean Physical AI Studio (LeRobot v3) datasets before training ACT / SmolVLA"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Same lerobot as Studio's backend (LeRobot v3 datasets); the scripts use its stats helpers.
+    "lerobot[dataset]==0.7.0",
+    # PyAV wheels bundle FFmpeg with the SVT-AV1 encoder used for re-encoding.
+    "av>=15",
+    "opencv-python-headless>=4.10",
+    # listed so the CPU build below applies (uv sources only cover direct dependencies)
+    "torch",
+    "torchvision",
+    "torchcodec",
+]
+
+[tool.uv]
+package = false
+# Both the Intel laptop and the dev PC run Linux; skip resolving for other platforms.
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+# No training here: the CPU build of PyTorch is enough and much smaller.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+torchcodec = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
