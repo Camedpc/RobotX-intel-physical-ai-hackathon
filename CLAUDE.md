@@ -57,8 +57,8 @@ the orchestrator. Every step needs a timeout and a safe stop.
   motors (8 V limit) and run on 5 V supplies; never 12 V. Studio's follower voltage MISMATCH warning is a false alarm.
 - Studio project "Robot'X hackathon": robots erh_follower (/dev/ttyACM0) + erh_leader (/dev/ttyACM1),
   cameras overhead / side / overhead_depth / side_depth (virtual cameras 42/43/40/41 fed by
-  `src/depth_bridge`, which must be running) + wrist (Innomaker SN0001), all 640x480@30, environment
-  `sorting_station`. Follower wrist_roll zero was shifted +1024; leader still needs the same shift.
+  `src/depth_bridge`, which must be running) + wrist (Innomaker SN0001), all 640x480@30. Environments: `sorting_station` (all 5 cameras) and `sorting_station_rgb`
+  (overhead + side + wrist, no depth: faster training, use for ACT/SmolVLA). Follower wrist_roll zero was shifted +1024; leader still needs the same shift.
 
 - Anomalib export with default dynamic shapes bakes in batch 2: always export static
   (`input_size` + `onnx_kwargs={"dynamic_axes": {}}`); INT8 calibration needs a batch-1 datamodule.
