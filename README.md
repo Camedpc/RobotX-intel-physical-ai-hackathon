@@ -29,6 +29,7 @@ camera ─► Anomalib (good / defective) ─► choose instruction ─► VLA p
 - [Challenge instructions](docs/challenge-instructions.md) — what Intel expects
 - [ERH2026 guide](docs/ERH2026-guide.md) — setup steps for Studio, Modal, Anomalib, and the judging rubric
 - [Station setup](docs/station-setup.md) — drivers, arm motor IDs, calibration, teleop, troubleshooting
+- [Training data](docs/training-data.md) — recorded dataset, trained models, cameras, calibration, and how to download them
 - [Tools overview](docs/tools-overview.md) — short explainer of each component
 
 ## Judging rubric (summary)
