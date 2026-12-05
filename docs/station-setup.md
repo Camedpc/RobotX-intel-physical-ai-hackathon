@@ -44,8 +44,14 @@ cp setup/arms.env.example setup/arms.env   # set FOLLOWER_PORT / LEADER_PORT
 Unplug one board to see which `ttyACM` disappears. `ttyACM0`/`ttyACM1` can swap after replugging, so
 the `/dev/serial/by-id/...` paths are safer in `arms.env`.
 
-Power: **follower 12 V, leader 5 V**. USB powers only the board. A board with no motor power answers
-`scan` with "No motors responded".
+Power: match the supply to the **motor version**, not the arm role. `setup/arm.sh scan <role>` prints each
+motor's max-voltage limit: **8 V limit = 7.4 V motors → 5 V supply**. Our station: both arms on **5 V**
+(follower 8 V limits; leader gear motors report 12 V but are run on 5 V as standard). Only use 12 V if the
+motor stickers say 12 V; 12 V on 7.4 V motors can damage them. USB powers only the board; a board with
+no motor power answers `scan` with "No motors responded".
+
+Studio's robot setup shows **"Supply Voltage 5.4V MISMATCH (expected >= 7V)"** for a follower on 5 V. With
+7.4 V motors that warning is a false alarm: continue with *Skip to Verification*.
 
 ## 3. Motor IDs
 
@@ -93,5 +99,6 @@ pose and nothing in reach. Ctrl+C stops it and drops torque, so hold the followe
 | `Permission denied` on `/dev/ttyACM*` | Not in `dialout`. `setup_host.sh` adds it; `arm.sh` borrows the group via `sudo -g dialout` until you log in again. Ubuntu 26.04 has no `sg`/`newgrp`. |
 | Two joints move each other's motor (e.g. wrist_roll ↔ gripper) | Motors mounted in swapped joints. Confirm with `setup/arm.sh monitor` (move one joint, see which row changes), then `setup/arm.sh swap follower 5 6`, then **recalibrate** that arm. |
 | A joint barely moves in teleop | Calibration recorded too little range for it (span much smaller than the other arm's). Recalibrate and sweep it fully. Also check motor power: for us a loose supply made elbow/wrist_flex stop. |
-| `scan` finds nothing | No motor power (leader needs its 5 V supply) or the board→first-motor cable is loose. |
+| `scan` finds nothing | No motor power (plug in the arm's supply) or the board→first-motor cable is loose. |
+| Studio: "Supply Voltage MISMATCH" on the follower | Expected with 7.4 V motors on 5 V (check `arm.sh scan`). Only a problem if the motor stickers say 12 V. |
 | `XPU device count is zero!` | Intel drivers not installed yet or no reboot since. Harmless for arm work. |

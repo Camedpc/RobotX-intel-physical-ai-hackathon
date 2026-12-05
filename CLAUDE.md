@@ -43,7 +43,8 @@ Every step needs a timeout and a safe stop.
 ## Gotchas (learned the hard way)
 
 - Station/arm setup and its pitfalls: `docs/station-setup.md`. Arms are calibrated as `erh_follower` /
-  `erh_leader` (lerobot 0.7 from Studio's backend venv); reuse those ids in Studio. Follower 12 V, leader 5 V.
+  `erh_leader` (lerobot 0.7 from Studio's backend venv); reuse those ids in Studio. Both arms have 7.4 V
+  motors (8 V limit) and run on 5 V supplies; never 12 V. Studio's follower voltage MISMATCH warning is a false alarm.
 
 - Anomalib export with default dynamic shapes bakes in batch 2: always export static
   (`input_size` + `onnx_kwargs={"dynamic_axes": {}}`); INT8 calibration needs a batch-1 datamodule.
