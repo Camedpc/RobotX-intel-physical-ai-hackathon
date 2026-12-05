@@ -101,4 +101,5 @@ pose and nothing in reach. Ctrl+C stops it and drops torque, so hold the followe
 | A joint barely moves in teleop | Calibration recorded too little range for it (span much smaller than the other arm's). Recalibrate and sweep it fully. Also check motor power: for us a loose supply made elbow/wrist_flex stop. |
 | `scan` finds nothing | No motor power (plug in the arm's supply) or the board→first-motor cable is loose. |
 | Studio: "Supply Voltage MISMATCH" on the follower | Expected with 7.4 V motors on 5 V (check `arm.sh scan`). Only a problem if the motor stickers say 12 V. |
+| A joint is a fixed angle off in Studio's 3D view (we had wrist_roll a quarter turn off) | The middle pose had that joint rotated. `setup/arm.sh shift <role> wrist_roll 1024` (1024 steps = 90°, try `-1024` if it gets worse), then re-check. Do it on **both** arms or teleop will be off by the same angle. Studio's *Recalibrate* button may jump to verification when motors are already calibrated. |
 | `XPU device count is zero!` | Intel drivers not installed yet or no reboot since. Harmless for arm work. |

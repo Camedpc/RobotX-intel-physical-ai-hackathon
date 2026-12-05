@@ -5,6 +5,7 @@
 #   ./arm.sh setup     <follower|leader>      give fresh motors their IDs (one motor at a time)
 #   ./arm.sh calibrate <follower|leader>      record middle pose + joint ranges
 #   ./arm.sh swap      <follower|leader> A B  swap two motor IDs (e.g. 5 6)
+#   ./arm.sh shift     <role> <joint> <steps> shift a joint's zero (1024 steps = 90 deg)
 #   ./arm.sh monitor                          live raw positions of both arms (torque off)
 #   ./arm.sh teleop                           leader drives follower at 30 Hz
 #
@@ -39,6 +40,10 @@ role_args() {  # $1 = follower|leader
   esac
 }
 port_of() { [ "$1" = follower ] && echo "$FOLLOWER_PORT" || echo "$LEADER_PORT"; }
+calib_of() {
+  local d="$HOME/.cache/huggingface/lerobot/calibration"
+  [ "$1" = follower ] && echo "$d/robots/so_follower/$FOLLOWER_ID.json" || echo "$d/teleoperators/so_leader/$LEADER_ID.json"
+}
 
 cmd="${1:-}"; shift || true
 case "$cmd" in
@@ -46,7 +51,8 @@ case "$cmd" in
   setup)     run "$BIN/lerobot-setup-motors" $(role_args "${1:?role}") ;;
   calibrate) run "$BIN/lerobot-calibrate" $(role_args "${1:?role}") ;;
   swap)      run "$BIN/python" "$HERE/swap_ids.py" "$(port_of "${1:?role}")" "${2:?id A}" "${3:?id B}" ;;
+  shift)     run "$BIN/python" "$HERE/shift_joint.py" "$(port_of "${1:?role}")" "$(calib_of "$1")" "${2:?joint}" "${3:?steps}" ;;
   monitor)   run "$BIN/python" "$HERE/monitor_arms.py" "$FOLLOWER_PORT" "$LEADER_PORT" ;;
   teleop)    run "$BIN/lerobot-teleoperate" $(role_args follower) $(role_args leader) --fps=30 ;;
-  *) sed -n '2,11p' "$0"; exit 1 ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
 esac

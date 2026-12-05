@@ -45,6 +45,9 @@ Every step needs a timeout and a safe stop.
 - Station/arm setup and its pitfalls: `docs/station-setup.md`. Arms are calibrated as `erh_follower` /
   `erh_leader` (lerobot 0.7 from Studio's backend venv); reuse those ids in Studio. Both arms have 7.4 V
   motors (8 V limit) and run on 5 V supplies; never 12 V. Studio's follower voltage MISMATCH warning is a false alarm.
+- Studio project "Robot'X hackathon": robots erh_follower (/dev/ttyACM0) + erh_leader (/dev/ttyACM1),
+  cameras overhead (D415 310423023489), side (D415 344223023468), wrist (Innomaker SN0001), all 640x480@30,
+  environment `sorting_station`. Follower wrist_roll zero was shifted +1024; leader still needs the same shift.
 
 - Anomalib export with default dynamic shapes bakes in batch 2: always export static
   (`input_size` + `onnx_kwargs={"dynamic_axes": {}}`); INT8 calibration needs a batch-1 datamodule.
