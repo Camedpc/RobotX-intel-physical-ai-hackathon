@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 from perception.app import LiveApp, Recorder
-from perception.app.live_app import TB, SB
+from perception.app.live_app import SB, TB, TOOLBAR_W
 from perception.tracking import ColorBlobDetector, SceneTracker, badge_layout, draw_debug, hit_test
 
 from synth import BLUE, GREEN, H, RED, W, run, scene
@@ -100,7 +100,7 @@ class LiveAppTest(unittest.TestCase):
 
     # layout
     def test_canvas_layout_and_recorded_images(self):
-        self.assertEqual(self.canvas.shape, (TB + H + SB, W, 3))
+        self.assertEqual(self.canvas.shape, (TB + H + SB, max(W, TOOLBAR_W), 3))
         raw, tracked, masked = self.parts
         self.assertEqual({raw.shape, tracked.shape, masked.shape}, {(H, W, 3)})
         self.assertFalse(np.array_equal(raw, tracked))  # the tracked video has the overlay on it

@@ -51,6 +51,7 @@ ROWS = [  # toolbar rows of (id, width)
     [("record", 165), ("roi", 160), ("clear_roi", 125), ("calibrate", 150), ("view", 215), ("mask", 140)],
     [("colours", 170), ("add_colour", 190), ("camera", 215), ("clear_sel", 130), ("quit", 100)],
 ]
+TOOLBAR_W = 8 + max(sum(w + 8 for _, w in row) for row in ROWS)  # narrowest canvas that shows every button
 PANEL_W, PANEL_ROW = 440, 36  # colour panel
 VIEWS = ("tracking", "masked", "split")
 FONT = cv2.FONT_HERSHEY_DUPLEX
@@ -649,7 +650,8 @@ class LiveApp:
             sel = f"Focus: {_names(self.sel.focus) or '-'}   Hidden: {_names(self.sel.hidden) or '-'}"
         else:
             sel = "Click an object: focus, click again: hide, again: reset"
-        _text(bar, sel, (430, 22), 0.5, SELECT_COLOUR if self.sel.focus else RED if self.sel.hidden else (160, 160, 160))
+        sel_x = max(430, 10 + cv2.getTextSize(left, FONT, 0.5, 1)[0][0] + 24)  # never on top of the fps text
+        _text(bar, sel, (sel_x, 22), 0.5, SELECT_COLOUR if self.sel.focus else RED if self.sel.hidden else (160, 160, 160))
         if self.recorder.active:
             t = int(self.recorder.elapsed())
             if int(now * 2) % 2 == 0:
@@ -705,9 +707,12 @@ class LiveApp:
         view = {"tracking": view_t, "masked": view_m, "split": None if view_m is None else np.hstack([view_t, view_m])}[self.view_mode]
 
         self._view_h = h
-        canvas = np.empty((TB + h + SB, view.shape[1], 3), np.uint8)
+        # A small camera frame (e.g. 640x480) is narrower than the toolbar: widen the canvas so every button and the
+        # status text fit, and keep the view at the left so clicks map to frame pixels unchanged.
+        canvas = np.empty((TB + h + SB, max(view.shape[1], TOOLBAR_W), 3), np.uint8)
         self._draw_toolbar(canvas[:TB])
-        canvas[TB:TB + h] = view
+        canvas[TB:TB + h] = BG
+        canvas[TB:TB + h, :view.shape[1]] = view
         self._status(canvas[TB + h:], now)
         msg, until = self._toast
         if msg and now < until:
@@ -719,11 +724,21 @@ class LiveApp:
 
     # ---- main loop ----------------------------------------------------------
 
+    @staticmethod
+    def _window_open() -> bool:
+        # Qt builds raise once the window was closed with the title-bar button instead of returning 0.
+        try:
+            return cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) >= 1
+        except cv2.error:
+            return False
+
     def run(self, source) -> None:
         """Show frames from `source` (anything iterable yielding Frame) until the user quits."""
         self.camera = source if hasattr(source, "lock_color") else None
-        cv2.namedWindow(WINDOW, cv2.WINDOW_AUTOSIZE)
+        # Resizable window that keeps the aspect ratio; clicks still arrive in canvas pixels.
+        cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO | cv2.WINDOW_GUI_NORMAL)
         cv2.setMouseCallback(WINDOW, self.on_mouse)
+        sized = False
         self.toast("Tip: clear the table of hands, then press Calibrate [C]. Click objects: focus, again: hide.", 8)
         last = time.perf_counter()
         try:
@@ -743,13 +758,17 @@ class LiveApp:
                 if self.recorder.active:
                     self.recorder.write(*parts)
                 cv2.imshow(WINDOW, canvas)
+                if not sized:  # start at a size that fits on screen; drag the corner to resize
+                    fit = min(1.0, 1500 / canvas.shape[1], 850 / canvas.shape[0])
+                    cv2.resizeWindow(WINDOW, int(canvas.shape[1] * fit), int(canvas.shape[0] * fit))
+                    sized = True
                 key = cv2.waitKey(1) & 0xFF
                 if key != 255:
                     self.on_key(key)
                 now = time.perf_counter()
                 self.disp_fps = 0.9 * self.disp_fps + 0.1 / max(now - last, 1e-6)
                 last = now
-                if self.quit_requested or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+                if self.quit_requested or not self._window_open():
                     break
         finally:
             if self.recorder.active:
