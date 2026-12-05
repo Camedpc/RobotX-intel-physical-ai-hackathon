@@ -57,7 +57,7 @@ class ColorBlobConfig:
     # Cube shape: compact, not a sliver.
     # Looser than the first values (2.0 / 0.6 / 150): a brick half in the arm's shadow or partly covered is cut into an odd
     # shape. Measured on a live recording: 111 -> 61 undetected-but-visible bricks, no extra ids.
-    max_cube_aspect: float = 2.5  # long side / short side of the min-area rectangle
+    max_cube_aspect: float = 3.5  # long side / short side of the min-area rectangle (a 2x4 brick standing on end reads ~2.7)
     min_cube_fill: float = 0.5  # blob area / min-area rectangle area
     min_cube_side_frac: float = 0.012  # short side, as a fraction of image width
     cube_min_saturation: int = 100  # median saturation of a cube piece (a green brick read ~130-150 under a locked white balance)

@@ -80,7 +80,7 @@ plus a mask of things that can hide a brick (dark or skin-coloured pixels; used 
      solid across glare and any brick lying in it.
    - *Brick in or against a bowl*: found by a finer hue split (red vs orange are 7 units apart) or, for nearly identical hues
      (blue brick in a cyan bowl), by a depth bump over the bowl floor.
-   - *Cube*: compact (aspect <= 2.5, fill >= 0.5, not a sliver), median saturation >= 100, hue inside the colour list, height
+   - *Cube*: compact (aspect <= 3.5, fill >= 0.5, not a sliver), median saturation >= 100, hue inside the colour list, height
      <= `cube_max_height` (0.45 m, so a lifted cube is still a cube). A vivid cube-shaped piece rejected *only* because its colour is
      not listed is remembered (`unlisted`), and the app tells you.
    - Small same-hue pieces lying inside a known bowl are fragments of that bowl, not bricks.
