@@ -18,7 +18,7 @@ Without installing, run everything with `PYTHONPATH=src` from the `perception` f
 **Check that it works (no camera needed):**
 
 ```bash
-PYTHONPATH=src:tests python -m unittest discover -s tests      # 254 tests, ~13 s
+PYTHONPATH=src:tests python -m unittest discover -s tests      # 271 tests, ~13 s
 ```
 
 **RealSense on macOS.** The verified setup is a D415 (firmware 5.15.1.55) on a **USB 3 cable** with the unofficial
@@ -218,6 +218,42 @@ app does (`perception.app.Worker`) if the display must not wait for it. Scripts 
 available. Other useful calls: `tracker.swap_ids("cube:1", "cube:2")` (fix a wrong guess between same-colour bricks),
 `tracker.reset()`, `Palette` for the colour list.
 
+## 8b. Cubes left in the plate
+
+`perception.plate` answers "is there still something to pick from the initial (lavender) plate?" from the overhead camera. It does
+not need the tracker. The number is approximate by design (two same-coloured bricks side by side may count as one); what is
+reliable is **zero versus not zero**.
+
+```python
+from perception.plate import PlateCounter
+
+counter = PlateCounter()                       # one per camera stream; keeps the plate position and a short history
+res = counter.update(frame.color, frame.depth) # depth (metres) is optional: it ignores a cube lifted above the plate
+res.count        # the stable count (use this); res.raw_count is this frame alone
+res.has_cubes    # plate found and at least one cube in it  -> keep picking
+res.is_empty     # plate found, nothing in it, and the last clear frames agree -> stop / switch
+res.reliable     # False while the arm or a hand covers the plate (count is then the last clear one)
+res.settled      # the recent clear frames agree with `count`
+res.cubes        # this frame's pieces: centroid, bbox, hue, area share
+```
+
+One image, no memory: `count_cubes_in_plate(img)`. Draw the result on a frame: `draw_plate(img, res)`.
+
+How it decides: the plate is the biggest pale lavender blob (found once and kept; `counter.relocate()` searches again, and it also
+searches again by itself after ~1.5 s if nothing plate-like is left where the plate was). Inside it, strongly saturated pixels are
+cubes, split by colour and by shape. If your plate is another colour, or the search picks the wrong thing, give it a polygon:
+`PlateConfig(plate_roi=load_roi("plate_roi.json"))` (same normalised format as `roi.json`); other limits are in `PlateConfig`.
+Cost: ~10 ms per frame at any resolution.
+
+- **Live app**: the top-right corner of the tracking view shows `Cubes in plate: N` (`Plate is EMPTY` at zero, `(arm in the way)`
+  while the arm covers the plate) and outlines the plate. It counts every 3rd frame. `Calibrate [C]` makes it find the plate again;
+  `--no-plate` turns it off, `--plate-roi PATH` sets the plate by hand.
+- **Command line**: `python scripts/count_plate.py frame.jpg | clip.mp4 | realsense [--show] [--save out.jpg]` prints the count and exits
+  with 0 = cubes left, 1 = empty, 2 = plate not found.
+
+Verified on the 11 recorded overhead episodes (3-5 bricks each): the stable count never flickered and never read zero while bricks
+were there; with the bricks painted out of a real frame it read zero.
+
 ## 9. Troubleshooting
 
 | Symptom | Likely cause and what to do |
@@ -242,10 +278,11 @@ available. Other useful calls: `tracker.swap_ids("cube:1", "cube:2")` (fix a wro
 | `scripts/render_tracking_video.py <video> --hackathon --roi roi.json --out out.mp4` | render a tracked + masked video with a per-track state timeline from a plain video (colour only) |
 | `scripts/pick_roi.py <source> --out roi.json` | click the table on one frame and save the ROI polygon |
 | `scripts/camera_selftest.py`, `scripts/camera_preview.py` | RealSense hardware check and a live colour + depth preview (need `sudo` on macOS) |
+| `scripts/count_plate.py <source>` | cubes left in the lavender plate (section 8b) |
 | `scripts/analyze_recording.py`, `replay_recording.py`, `eval_recording.py` | section 7 |
 
 ## 11. Tests
 
-`PYTHONPATH=src:tests python -m unittest discover -s tests` runs 254 tests without a camera or a window: the detector and tracker on
+`PYTHONPATH=src:tests python -m unittest discover -s tests` runs 271 tests without a camera or a window: the detector and tracker on
 synthetic scenes, the live app's clicks and keys driven in code, a fake RealSense driver, record / replay / analysis round trips, and a
 real low-angle frame (`tests/fixtures/sideways_view.webp`). The real hardware path is exercised by using the app.

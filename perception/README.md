@@ -9,6 +9,9 @@ Perception for the Intel Physical AI hackathon (SO-101 arm sorting coloured Dupl
    is handling never disappears from it. Click an object to focus it, click again to hide it (it stays tracked); the choice is also
    written to `selection.json`.
 
+3. **Cubes left in the initial plate** - a count from the overhead camera (`perception.plate`, shown in the live app) that tells the
+   policy whether to keep picking from the lavender plate or stop.
+
 It is built to keep working under the arm's shadow, lamp glare, a locked or drifting camera white balance, fast arm moves, and any camera
 angle (including low and sideways views).
 
@@ -18,6 +21,7 @@ angle (including low and sideways views).
 | --- | --- |
 | **[docs/USAGE.md](docs/USAGE.md)** | install, start the app, first-time setup, controls, feeding the VLA, recording and analysing runs, using the library, troubleshooting |
 | **[docs/ALGORITHM.md](docs/ALGORITHM.md)** | how it works: detection, calibration, identity tracking, the per-frame follower, the masked feed, what guards against what, settings, measured results, limits |
+| **[docs/SAFETY.md](docs/SAFETY.md)** | the hand guard: stop the arm when a hand enters the workspace (cheap, background) |
 | [NOTES-footage-2026-12-05.md](NOTES-footage-2026-12-05.md) | the first footage analysis that started this work (historical) |
 
 ## Quick start
@@ -51,15 +55,17 @@ masked = render(frame.color, tracks, keep=["cube:3", "basket:1"], mode="grey")  
 perception/
   docs/                  USAGE.md, ALGORITHM.md
   scripts/               live_app.py (the app), track_demo.py, pick_roi.py, render_tracking_video.py,
-                         analyze_recording.py, replay_recording.py, eval_recording.py, camera_*.py
+                         count_plate.py, analyze_recording.py, replay_recording.py, eval_recording.py, camera_*.py
   src/perception/
     sources/             Frame sources: images, videos, webcams, RealSenseSource (incl. exposure / white-balance lock)
     tracking/            detector.py (colour blobs), tracker.py (identity), follow.py (per-frame outlines, re-acquire),
                          palette.py (colour list), selection.py, render.py (overlay + masked feed), table.py (depth plane),
                          fixtures.py (bowl pieces), occlusion.py, colour.py, types.py
+    plate/               counter.py: PlateCounter, cubes left in the initial plate (docs/USAGE.md 8b)
     app/                 live_app.py (window), worker.py (tracker thread), recorder.py, replay.py, analysis.py, evaluate.py
     antiglare/           dual-camera glare fusion (baseline, not part of the tracking pipeline)
-  tests/                 254 tests + fixtures (synthetic scenes, a real low-angle frame)
+    safety/              hand_guard.py (skin-colour hand detector), runner.py (background thread, fail-safe `safe` flag)
+  tests/                 271 tests + fixtures (synthetic scenes, a real low-angle frame)
   roi.json, colours.json, selection.json   per-machine settings written by the app (not source)
 ```
 
