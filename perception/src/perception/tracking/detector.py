@@ -134,9 +134,17 @@ def _ellipse(k: int) -> np.ndarray:
     return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
 
 
+_HUES = np.arange(256, dtype=np.float32)
+
+
 def _hue_gap(hue: np.ndarray, centre: float) -> np.ndarray:
-    g = np.abs(hue.astype(np.float32) - centre)
-    return np.minimum(g, 180.0 - g)
+    """Circular distance (float32) of every uint8 hue to `centre`. Hue has only 256 possible values, so this is one
+    table lookup (cv2.LUT, IPP-accelerated) instead of float maths on every pixel; same numbers as the direct formula."""
+    g = np.abs(_HUES - np.float32(centre))
+    lut = np.minimum(g, np.float32(180.0) - g)
+    if hue.dtype == np.uint8:
+        return cv2.LUT(hue, lut.reshape(1, 256))
+    return lut[hue.astype(np.intp) % 256]
 
 
 class ColorBlobDetector:
@@ -205,26 +213,36 @@ class ColorBlobDetector:
         cubes: list[Detection] = []  # found inside bowls by hue gap / depth bump: kept as they are
         piece_cubes: list[Detection] = []  # found as their own blob: checked against the bowls below
         baskets: list[Detection] = []
+        # Everything below works on one blob at a time, so it runs on a crop around that blob instead of the whole
+        # frame (a brick is ~0.5% of the image). The margin is wider than any kernel used on the crop, so openings,
+        # dilations and hulls give exactly the full-frame result; detections are lifted back to frame coordinates.
+        pad = 2 * k + 2
         for i in range(1, n):
             if stats[i, cv2.CC_STAT_AREA] < min_cube:
                 continue
-            for piece in self._split_by_hue(labels == i, ctx):
-                if piece.sum() >= basket_min:
-                    b = self._try_basket(piece, ctx)
+            x, y, bw, bh = (int(v) for v in stats[i, :4])
+            x0, y0 = max(0, x - pad), max(0, y - pad)
+            x1, y1 = min(w, x + bw + pad), min(h, y + bh + pad)
+            sl = (slice(y0, y1), slice(x0, x1))
+            sub = ctx.crop(sl)
+            lift = lambda d: _lift(d, sl, (h, w))  # noqa: E731
+            for piece in self._split_by_hue(labels[sl] == i, sub):
+                if np.count_nonzero(piece) >= basket_min:
+                    b = self._try_basket(piece, sub)
                     if b is not None:
-                        inside = self._cubes_in_basket(piece, b, ctx)
+                        inside = self._cubes_in_basket(piece, b, sub)
                         if inside:
                             # A brick lying against the rim must not stretch the bowl's mask over itself,
                             # or it would count as "in" the bowl. Rebuild the mask without the bricks.
                             bricks = np.logical_or.reduce([c.mask for c in inside]).astype(np.uint8)
                             bricks = cv2.dilate(bricks, ctx.k_open) > 0
-                            b = self._try_basket(piece & ~bricks, ctx) or b
-                        baskets.append(b)
-                        self._add_new(cubes, inside)
+                            b = self._try_basket(piece & ~bricks, sub) or b
+                        baskets.append(lift(b))
+                        self._add_new(cubes, [lift(c) for c in inside])
                 else:
-                    c = self._try_cube(piece, ctx)
+                    c = self._try_cube(piece, sub)
                     if c is not None:
-                        piece_cubes.append(c)
+                        piece_cubes.append(lift(c))
         piece_cubes = [c for c in piece_cubes if not self._is_bowl_fragment(c, baskets)]
         self._add_new(cubes, piece_cubes)
         return DetectionResult(baskets + cubes, occluders)
@@ -241,7 +259,7 @@ class ColorBlobDetector:
         """Peel one dominant colour at a time off a blob. A single-colour blob comes back whole."""
         remaining, out = comp.copy(), []
         for _ in range(max_colours):
-            if remaining.sum() < ctx.min_cube:
+            if np.count_nonzero(remaining) < ctx.min_cube:
                 break
             peak = self._hue_peak(ctx.hue[remaining])
             member = remaining & (_hue_gap(ctx.hue, peak) <= self.cfg.hue_split_gap)
@@ -323,7 +341,7 @@ class ColorBlobDetector:
     def _add_new(existing: list[Detection], new: list[Detection]) -> None:
         """Append detections that do not mostly overlap one we already have."""
         for d in new:
-            if not any((d.mask & e.mask).sum() > 0.3 * d.area for e in existing):
+            if not any(np.count_nonzero(d.mask & e.mask) > 0.3 * d.area for e in existing):
                 existing.append(d)
 
     # ---- helpers ----------------------------------------------------------
@@ -375,7 +393,7 @@ class ColorBlobDetector:
         if min(rw, rh) < max(1.0, self.cfg.min_cube_side_frac * width):
             return False
         aspect = max(rw, rh) / min(rw, rh)
-        fill = float(mask.sum()) / (rw * rh)
+        fill = float(np.count_nonzero(mask)) / (rw * rh)
         return aspect <= self.cfg.max_cube_aspect and fill >= self.cfg.min_cube_fill
 
     @staticmethod
@@ -439,3 +457,17 @@ class _Ctx:
     k_open: np.ndarray
     min_cube: float
     basket_min: float
+
+    def crop(self, sl: tuple[slice, slice]) -> "_Ctx":
+        """The same context restricted to a window. Limits (width, areas) stay those of the full frame."""
+        return _Ctx(self.hue[sl], self.sat[sl], None if self.height is None else self.height[sl], self.width,
+                    self.img_area, self.k_open, self.min_cube, self.basket_min)
+
+
+def _lift(d: Detection, sl: tuple[slice, slice], shape: tuple[int, int]) -> Detection:
+    """A detection found in the window `sl`, expressed on the full frame."""
+    y0, x0 = sl[0].start, sl[1].start
+    mask = np.zeros(shape, bool)
+    mask[sl] = d.mask
+    x, y, bw, bh = d.bbox
+    return Detection(d.cls, mask, (d.centroid[0] + x0, d.centroid[1] + y0), d.area, d.hue, (x + x0, y + y0, bw, bh))

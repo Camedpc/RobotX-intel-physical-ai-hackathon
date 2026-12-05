@@ -16,8 +16,8 @@ from .types import Detection, ObjectClass
 
 def overlap_frac(a: np.ndarray, b: np.ndarray) -> float:
     """Fraction of mask `a` that lies inside mask `b`."""
-    n = int(a.sum())
-    return float((a & b).sum()) / n if n else 0.0
+    n = np.count_nonzero(a)  # count_nonzero: same count as .sum() on a bool mask, several times faster
+    return float(np.count_nonzero(a & b)) / n if n else 0.0
 
 
 def merge_detections(parts: list[Detection], cls: ObjectClass, hue: float | None = None) -> Detection:

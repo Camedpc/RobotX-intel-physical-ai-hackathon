@@ -21,8 +21,8 @@ def coverage_fraction(region: np.ndarray, coverers: np.ndarray | None) -> float:
     """Fraction of `region` (bool mask) lying under `coverers` (bool mask)."""
     if coverers is None:
         return 0.0
-    n = int(region.sum())
-    return float((region & coverers).sum()) / n if n else 0.0
+    n = np.count_nonzero(region)
+    return float(np.count_nonzero(region & coverers)) / n if n else 0.0
 
 
 def mask_depth(depth: np.ndarray, mask: np.ndarray) -> float | None:

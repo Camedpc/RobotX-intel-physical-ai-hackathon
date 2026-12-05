@@ -369,7 +369,7 @@ class SceneTracker:
                 and overlap_frac(d.mask, foot) >= cfg.basket_overlap
             ]
             members = list(bparts)
-            if sum(d.area for d in bparts) < cfg.fragment_deficit * float(foot.sum()):
+            if sum(d.area for d in bparts) < cfg.fragment_deficit * float(np.count_nonzero(foot)):
                 members += [
                     d for d in out
                     if d.cls is ObjectClass.CUBE and hue_distance(d.hue, t.hue) <= cfg.fragment_hue
@@ -410,7 +410,7 @@ class SceneTracker:
         if labels is None:
             return False
         under = np.bincount(labels[t.ref_mask])[1:] if labels[t.ref_mask].any() else np.zeros(0, int)
-        need = self.cfg.cover_fraction * float(t.ref_mask.sum())
+        need = self.cfg.cover_fraction * float(np.count_nonzero(t.ref_mask))
         cover = {i + 1 for i, n in enumerate(under) if n >= need}
         if not cover:
             return False
