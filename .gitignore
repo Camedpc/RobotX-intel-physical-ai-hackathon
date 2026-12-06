@@ -17,7 +17,8 @@ venv/
 # Data & models (use Hugging Face Hub / shared drive instead)
 datasets/
 data/
-!presentation/data/        # the replay the presentation page plays back
+# ...except the replay the presentation page plays back
+!presentation/data/
 outputs/
 results/
 checkpoints/
