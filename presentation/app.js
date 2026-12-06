@@ -83,7 +83,7 @@ async function load() {
 
 // ───────────────────────── maps: atlases → faces ─────────────────────────
 const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-let atlasPhoto, atlasHeat, hatch;
+let atlasPhoto, atlasHeat, atlasHot, hatch;
 const views = { tex: {}, ano: {} };          // kind → face → 2d context
 const worlds = [];
 let stats = { max: NaN, coverage: 0 };
@@ -101,34 +101,50 @@ function buildWorld(el, kind) {
 
 /** Show the maps as they were at one moment of the replay (null = nothing seen yet). */
 let shown;
+const HOT = [255, 214, 0];                   // anomaly colour: black (normal) → yellow (anomalous)
 function showMark(m) {
   if (m === shown) return; shown = m;
   const cp = atlasPhoto.getContext('2d', { willReadFrequently: true }), ch = atlasHeat.getContext('2d', { willReadFrequently: true });
   cp.clearRect(0, 0, NX, NY); ch.clearRect(0, 0, NX, NY);
-  if (m) { cp.filter = 'grayscale(1) brightness(1.9) contrast(1.1)'; cp.drawImage(images[m.photo], 0, 0); cp.filter = 'none'; ch.drawImage(images[m.heat], 0, 0); }
+  if (m) { cp.drawImage(images[m.photo], 0, 0); ch.drawImage(images[m.heat], 0, 0); }
   const P = cp.getImageData(0, 0, NX, NY).data, H = ch.getImageData(0, 0, NX, NY).data;
+  // heat picture: black → yellow where there is a value, grey where the spot is seen but has no value yet, clear elsewhere
+  const img = new ImageData(NX, NY), o = img.data;
+  for (let i = 0; i < o.length; i += 4) {
+    if (H[i]) { const s = clamp((H[i] / 255 - lo) / (hi - lo), 0, 1); o[i] = HOT[0] * s; o[i + 1] = HOT[1] * s; o[i + 2] = HOT[2] * s; o[i + 3] = 255; }
+    else if (P[i + 3]) { o[i] = o[i + 1] = o[i + 2] = 150; o[i + 3] = 255; }
+  }
+  atlasHot.getContext('2d').putImageData(img, 0, 0);
   let seenAll = 0, areaAll = 0, gmax = NaN;
   for (const f of FACES) {
-    const q = D.faces[f], [x0, y0] = q.rect, t = views.tex[f], a = views.ano[f], W = q.w * K, Hh = q.h * K;
-    t.fillStyle = hatch; t.fillRect(0, 0, W, Hh); t.drawImage(atlasPhoto, x0, y0, q.w, q.h, 0, 0, W, Hh);
-    a.fillStyle = '#fff'; a.fillRect(0, 0, W, Hh);
+    const q = D.faces[f], [x0, y0] = q.rect, W = q.w * K, Hh = q.h * K;
+    for (const [c, src] of [[views.tex[f], atlasPhoto], [views.ano[f], atlasHot]]) { c.fillStyle = hatch; c.fillRect(0, 0, W, Hh); c.drawImage(src, x0, y0, q.w, q.h, 0, 0, W, Hh); }
+    // statistics on 2 mm cells: coverage, and the highest cell mean of the heat
     for (let cy = 0; cy < q.h; cy += CELL) for (let cx = 0; cx < q.w; cx += CELL) {
-      const cw = Math.min(CELL, q.w - cx), chh = Math.min(CELL, q.h - cy); let seen = 0, n = 0, sum = 0;
+      const cw = Math.min(CELL, q.w - cx), chh = Math.min(CELL, q.h - cy); let n = 0, sum = 0;
       for (let y = cy; y < cy + chh; y++) for (let x = cx; x < cx + cw; x++) {
-        const i = ((y0 + y) * NX + x0 + x) * 4; if (P[i + 3]) seen++; if (H[i]) { n++; sum += H[i]; }
+        const i = ((y0 + y) * NX + x0 + x) * 4; if (P[i + 3]) seenAll++; if (H[i]) { n++; sum += H[i]; }
       }
-      seenAll += seen; areaAll += cw * chh;
-      const X = cx * K, Y = cy * K, w = cw * K, h = chh * K;
-      if (seen * 2 < cw * chh) { a.fillStyle = hatch; a.fillRect(X, Y, w, h); continue; }
-      if (n * 2 < cw * chh) { a.fillStyle = '#d9d9d9'; a.fillRect(X, Y, w, h); continue; }
-      const v = sum / n / 255, s = clamp((v - lo) / (hi - lo), 0, 1);
-      if (!(gmax >= v)) gmax = v;
-      a.fillStyle = '#000'; a.beginPath(); a.arc(X + w / 2, Y + h / 2, Math.min(w, h) * 0.62 * Math.sqrt(s), 0, 6.2832); a.fill();
-      if (v >= tau) { a.lineWidth = 2; a.strokeStyle = '#000'; a.strokeRect(X + 1, Y + 1, w - 2, h - 2); }
+      areaAll += cw * chh;
+      if (n * 2 >= cw * chh && !(gmax >= sum / n / 255)) gmax = sum / n / 255;
     }
   }
   stats = { max: gmax, coverage: areaAll ? seenAll / areaAll : 0 };
   drawNet($('netTex'), 'tex'); drawNet($('netAno'), 'ano');
+}
+
+/** The brick's three axes as the camera sees them; clicking it drops the rotation added by dragging. */
+function drawGizmo(cv, R) {
+  const c = cv.getContext('2d'), S = cv.width, L = S * 0.36;
+  c.clearRect(0, 0, S, S); c.lineCap = 'round'; c.font = `italic ${S * 0.17}px LM, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const axes = ['x', 'y', 'z'].map((n, i) => ({ n, v: [R[i], R[3 + i], R[6 + i]] })).sort((a, b) => b.v[2] - a.v[2]);   // far ones first
+  for (const { n, v } of axes) {
+    const x = S / 2 + v[0] * L, y = S / 2 + v[1] * L, away = v[2] > 0;
+    c.strokeStyle = c.fillStyle = away ? '#777' : '#000'; c.lineWidth = away ? S * 0.025 : S * 0.04;
+    c.beginPath(); c.moveTo(S / 2, S / 2); c.lineTo(x, y); c.stroke();
+    c.beginPath(); c.arc(x, y, S * 0.03, 0, 6.2832); c.fill();
+    c.fillText(n, S / 2 + v[0] * (L + S * 0.1), S / 2 + v[1] * (L + S * 0.1));
+  }
 }
 
 /** Unfolded maps, in the layout of the atlas: walls round the stud face, hollow face on the right. */
@@ -202,6 +218,8 @@ function render() {
     for (const w of worlds) { const el = w.faces[f]; el.style.display = vis ? '' : 'none'; if (vis) el.style.transform = m; }
   }
 
+  for (const g of document.querySelectorAll('.gizmo')) drawGizmo(g, R);
+
   // decision: the chosen instruction is highlighted
   const decided = stage > 4 || (stage === 4 && !running);
   const v = verdict();
@@ -247,6 +265,9 @@ function bind() {
     const up = () => { dragging = null; };
     sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
   }
+  for (const g of document.querySelectorAll('.gizmo')) {
+    g.addEventListener('pointerdown', (e) => { e.stopPropagation(); U = I3; });
+  }
   for (const id of ['instrDefect', 'instrClean']) {
     const el = $(id);
     el.value = localStorage.getItem('robotx.' + id) || DEFAULTS[id];
@@ -270,7 +291,7 @@ function bind() {
 bind(); layout();
 $('status').textContent = 'loading replay…';
 load().then(() => {
-  atlasPhoto = mkCanvas(NX, NY); atlasHeat = mkCanvas(NX, NY);
+  atlasPhoto = mkCanvas(NX, NY); atlasHeat = mkCanvas(NX, NY); atlasHot = mkCanvas(NX, NY);
   const h = mkCanvas(12, 12), c = h.getContext('2d');
   c.fillStyle = '#fff'; c.fillRect(0, 0, 12, 12); c.strokeStyle = '#a8a8a8'; c.lineWidth = 1.5;
   for (const k of [-12, 0, 12]) { c.beginPath(); c.moveTo(k, 12); c.lineTo(k + 12, 0); c.stroke(); }

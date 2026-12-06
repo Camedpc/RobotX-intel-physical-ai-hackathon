@@ -39,19 +39,18 @@
       <div class="legend">
         <div><span class="sw sw-hatch"></span>unobserved</div>
         <div><span class="sw sw-pending"></span>observed, inference pending</div>
-        <div><span class="sw sw-dot"></span>anomaly score (dot area ∝ <i>A</i>)</div>
-        <div><span class="sw sw-box"></span><i>A</i> ≥ <i>τ</i></div>
+        <div><span class="sw sw-ramp"></span>anomaly score <i>A</i>: low → high</div>
       </div>
     </section>
 
     <section class="col" id="colCentre">
       <div class="cubes" id="cubes">
         <figure>
-          <div class="scene"><div class="world" id="worldTex"></div></div>
+          <div class="scene"><canvas class="gizmo" width="200" height="200" title="reset rotation"></canvas><div class="world" id="worldTex"></div></div>
           <figcaption>(a) Texture map <i>T</i></figcaption>
         </figure>
         <figure>
-          <div class="scene"><div class="world" id="worldAno"></div></div>
+          <div class="scene"><canvas class="gizmo" width="200" height="200" title="reset rotation"></canvas><div class="world" id="worldAno"></div></div>
           <figcaption>(b) Anomaly map <i>A</i></figcaption>
         </figure>
       </div>
