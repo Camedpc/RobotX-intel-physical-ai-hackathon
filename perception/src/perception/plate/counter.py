@@ -21,8 +21,8 @@ How it works (all on a downscaled copy, a few ms):
   2. Inside the plate (shrunk a little, to leave out the sloping rim), a pixel is a cube when it is far more saturated than the
      plate - every cube colour is - or clearly of another hue. Pixels that are neither plate nor cube (the white arm, a hand)
      count as `obstructed`.
-  3. Cube pixels are split by colour, then into connected pieces, so touching cubes of different colours are separate. A concave
-     piece (two cubes of the same colour side by side form an L or a T) is cut at its inner corners.
+  3. Cube pixels are split by colour, then into connected pieces, so touching cubes of different colours are separate. Touching
+     cubes of the SAME colour count as one (shape alone cannot tell them from a long brick).
   4. `update()` reports the count that the last few unobstructed frames agree on, so an arm over the plate, a cube in the
      gripper or a single bad frame never makes the number jump.
 """
@@ -34,6 +34,12 @@ from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
+
+from perception.pieces import ellipse as _ellipse
+from perception.pieces import hue_gap as _hue_gap
+from perception.pieces import largest as _largest
+from perception.pieces import roi_mask as _roi_mask
+from perception.pieces import split_pieces
 
 
 @dataclass
@@ -55,7 +61,10 @@ class PlateConfig:
     # --- pieces ---
     min_piece_frac: float = 0.012  # of the plate area: smaller colour specks are noise
     colour_merge_gap: float = 9.0  # hue peaks closer than this are one colour
-    split_solidity: float = 0.84  # a piece less convex than this is cut at its inner corners
+    # Cutting non-convex pieces (an L of two same-coloured cubes) at their inner corners is available but OFF: on the recorded
+    # episodes it over-split single bricks and made the count flicker (3..9 for 5 bricks). Pieces are split by colour only.
+    split_concave: bool = False
+    split_solidity: float = 0.84  # with split_concave: a piece less convex than this is cut at its inner corners
     split_min_depth_frac: float = 0.10  # an inner corner counts when it is this deep, as a share of the piece's size
     # --- time ---
     window: int = 15  # reliable frames the stable count is the mode of
@@ -104,91 +113,6 @@ class PlateCount:
 
 
 # --------------------------------------------------------------------------------------------------------------------
-
-
-def _ellipse(k: int) -> np.ndarray:
-    k = max(3, int(k) | 1)
-    return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
-
-
-def _hue_gap(hue: np.ndarray, centre: float) -> np.ndarray:
-    d = np.abs(hue.astype(np.float32) - centre)
-    return np.minimum(d, 180.0 - d)
-
-
-def _roi_mask(roi, h: int, w: int) -> np.ndarray:
-    m = np.zeros((h, w), np.uint8)
-    cv2.fillPoly(m, [(np.array(roi, np.float32) * [w, h]).astype(np.int32)], 255)
-    return m > 0
-
-
-def _largest(mask: np.ndarray) -> np.ndarray | None:
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
-    if n < 2:
-        return None
-    return lab == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-
-
-def _hue_peaks(hues: np.ndarray, weights: np.ndarray, merge_gap: float) -> list[float]:
-    """Dominant colours of a set of pixels: peaks of a smoothed circular hue histogram, close ones merged."""
-    hist = np.bincount(hues.astype(np.intp) % 180, weights=weights, minlength=180).astype(np.float32)
-    k = 5
-    ext = np.concatenate([hist[-k:], hist, hist[:k]])
-    ext = cv2.GaussianBlur(ext.reshape(1, -1), (0, 0), 2.0).ravel()[k:-k]
-    top = float(ext.max())
-    if top <= 0:
-        return []
-    # A colour that is a small share of the cube pixels still counts (a cream cube beside a big blue one); specks are
-    # dropped later by the minimum piece size.
-    peaks = [i for i in range(180) if ext[i] > 0.06 * top and ext[i] >= ext[(i - 1) % 180] and ext[i] > ext[(i + 1) % 180]]
-    peaks.sort(key=lambda i: -ext[i])
-    kept: list[int] = []
-    for p in peaks:  # strongest first; a peak next to a stronger one is the same colour
-        if all(min(abs(p - q), 180 - abs(p - q)) >= merge_gap for q in kept):
-            kept.append(p)
-    return [float(p) for p in kept]
-
-
-def _cut_concave(piece: np.ndarray, cfg: PlateConfig) -> list[np.ndarray]:
-    """Split a non-convex piece (an L or T of same-coloured cubes) along lines from its deepest inner corners.
-
-    Returns the parts, or [piece] when it is convex enough or no cut is convincing."""
-    cnts, _ = cv2.findContours(piece.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-    if not cnts:
-        return [piece]
-    cnt = max(cnts, key=cv2.contourArea)
-    area = cv2.contourArea(cnt)
-    hull_area = cv2.contourArea(cv2.convexHull(cnt))
-    if area <= 0 or hull_area <= 0 or area / hull_area >= cfg.split_solidity:
-        return [piece]
-    hull_idx = cv2.convexHull(cnt, returnPoints=False)
-    try:
-        defects = cv2.convexityDefects(cnt, hull_idx)
-    except cv2.error:
-        return [piece]
-    if defects is None:
-        return [piece]
-    size = float(np.sqrt(area))
-    deep = sorted(((d[3] / 256.0, (int(cnt[d[2]][0][0]), int(cnt[d[2]][0][1]))) for d in defects.reshape(-1, 4)
-                   if d[3] / 256.0 >= cfg.split_min_depth_frac * size), reverse=True)
-    if not deep:
-        return [piece]
-    # From the deepest inner corner cut straight through the piece in the direction of the hull's gap, until the other side.
-    cut = piece.astype(np.uint8).copy()
-    for depth, (px, py) in deep[:2]:
-        cx, cy = np.array(cnt[:, 0, :], np.float32).mean(0)
-        vx, vy = cx - px, cy - py  # from the corner towards the middle of the piece
-        n = float(np.hypot(vx, vy)) or 1.0
-        vx, vy = vx / n, vy / n
-        end = (int(round(px + vx * size * 2)), int(round(py + vy * size * 2)))
-        cv2.line(cut, (int(px), int(py)), end, 0, 1)  # 1 px gap is enough for 4-connected labelling below
-    n_lab, lab = cv2.connectedComponents(cut, connectivity=4)
-    parts = []
-    for i in range(1, n_lab):
-        part = lab == i
-        if part.sum() >= cfg.min_piece_frac * 0.5 * piece.size:  # not a hairline remnant
-            parts.append(part)
-    return parts if len(parts) > 1 else [piece]
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -329,33 +253,8 @@ class PlateCounter:
     def _pieces(self, cube: np.ndarray, hue: np.ndarray, sat: np.ndarray, plate_area: float) -> list[tuple[np.ndarray, float]]:
         """Cube pixels -> [(mask of one cube-ish piece, its hue)]."""
         cfg = self.cfg
-        if not cube.any():
-            return []
-        k = _ellipse(max(3.0, 0.012 * np.sqrt(plate_area)))
-        cube = cv2.morphologyEx(cube.astype(np.uint8), cv2.MORPH_OPEN, k)
-        cube = cv2.morphologyEx(cube, cv2.MORPH_CLOSE, k) > 0  # glare holes and the gap of a stud outline
-        if not cube.any():
-            return []
-        # Hue 0 and 179 are the same red: look at the hue relative to the strongest peak so a hue split never cuts a colour in two.
-        peaks = _hue_peaks(hue[cube], sat[cube].astype(np.float32), cfg.colour_merge_gap)
-        if not peaks:
-            return []
-        gap = np.stack([_hue_gap(hue, p) for p in peaks])
-        label = np.argmin(gap, axis=0)
-        out: list[tuple[np.ndarray, float]] = []
-        min_area = cfg.min_piece_frac * plate_area
-        for ci, p in enumerate(peaks):
-            m = (cube & (label == ci)).astype(np.uint8)
-            m = cv2.morphologyEx(m, cv2.MORPH_OPEN, k)
-            n, lab, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
-            for i in range(1, n):
-                if stats[i, cv2.CC_STAT_AREA] < min_area:
-                    continue
-                piece = lab == i
-                for part in _cut_concave(piece, cfg):
-                    if part.sum() >= min_area * 0.6:
-                        out.append((part, p))
-        return out
+        return split_pieces(cube, hue, sat, cfg.min_piece_frac * plate_area, max(3.0, 0.012 * np.sqrt(plate_area)),
+                            cfg.colour_merge_gap, (cfg.split_solidity, cfg.split_min_depth_frac) if cfg.split_concave else None)
 
     # ---- time ---------------------------------------------------------------------------------------------------------
 

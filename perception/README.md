@@ -11,6 +11,8 @@ Perception for the Intel Physical AI hackathon (SO-101 arm sorting coloured Dupl
 
 3. **Cubes left in the initial plate** - a count from the overhead camera (`perception.plate`, shown in the live app) that tells the
    policy whether to keep picking from the lavender plate or stop.
+4. **Cubes in the work area** - a count for the middle of the table (`perception.workarea`, shown in the live app): more than one cube
+   there is a stop signal for the manipulator.
 
 It is built to keep working under the arm's shadow, lamp glare, a locked or drifting camera white balance, fast arm moves, and any camera
 angle (including low and sideways views).
@@ -55,17 +57,19 @@ masked = render(frame.color, tracks, keep=["cube:3", "basket:1"], mode="grey")  
 perception/
   docs/                  USAGE.md, ALGORITHM.md
   scripts/               live_app.py (the app), track_demo.py, pick_roi.py, render_tracking_video.py,
-                         count_plate.py, analyze_recording.py, replay_recording.py, eval_recording.py, camera_*.py
+                         count_plate.py, count_work_area.py, analyze_recording.py, replay_recording.py, eval_recording.py, camera_*.py
   src/perception/
     sources/             Frame sources: images, videos, webcams, RealSenseSource (incl. exposure / white-balance lock)
     tracking/            detector.py (colour blobs), tracker.py (identity), follow.py (per-frame outlines, re-acquire),
                          palette.py (colour list), selection.py, render.py (overlay + masked feed), table.py (depth plane),
                          fixtures.py (bowl pieces), occlusion.py, colour.py, types.py
     plate/               counter.py: PlateCounter, cubes left in the initial plate (docs/USAGE.md 8b)
+    workarea/            counter.py: WorkAreaCounter, cubes in the middle of the table + stop signal (docs/USAGE.md 8c)
+    pieces.py            shared: split cube-coloured pixels into one piece per cube
     app/                 live_app.py (window), worker.py (tracker thread), recorder.py, replay.py, analysis.py, evaluate.py
     antiglare/           dual-camera glare fusion (baseline, not part of the tracking pipeline)
     safety/              hand_guard.py (skin-colour hand detector), runner.py (background thread, fail-safe `safe` flag)
-  tests/                 271 tests + fixtures (synthetic scenes, a real low-angle frame)
+  tests/                 287 tests + fixtures (synthetic scenes, a real low-angle frame)
   roi.json, colours.json, selection.json   per-machine settings written by the app (not source)
 ```
 
