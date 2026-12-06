@@ -101,18 +101,19 @@ function buildWorld(el, kind) {
 
 /** Show the maps as they were at one moment of the replay (null = nothing seen yet). */
 let shown;
-const HOT = [255, 214, 0];                   // anomaly colour: black (normal) → yellow (anomalous)
 function showMark(m) {
   if (m === shown) return; shown = m;
   const cp = atlasPhoto.getContext('2d', { willReadFrequently: true }), ch = atlasHeat.getContext('2d', { willReadFrequently: true });
   cp.clearRect(0, 0, NX, NY); ch.clearRect(0, 0, NX, NY);
   if (m) { cp.drawImage(images[m.photo], 0, 0); ch.drawImage(images[m.heat], 0, 0); }
   const P = cp.getImageData(0, 0, NX, NY).data, H = ch.getImageData(0, 0, NX, NY).data;
-  // heat picture: black → yellow where there is a value, grey where the spot is seen but has no value yet, clear elsewhere
-  const img = new ImageData(NX, NY), o = img.data;
+  // heat picture, as on the brick test bench (inspect_app.html): the photo in dim grey, the heat laid over it from
+  // orange to pale yellow, more opaque as it rises; a spot seen but without a value yet is darker; unseen stays clear
+  const img = new ImageData(NX, NY), o = img.data, lo2 = lo + 0.3 * (hi - lo);
   for (let i = 0; i < o.length; i += 4) {
-    if (H[i]) { const s = clamp((H[i] / 255 - lo) / (hi - lo), 0, 1); o[i] = HOT[0] * s; o[i + 1] = HOT[1] * s; o[i + 2] = HOT[2] * s; o[i + 3] = 255; }
-    else if (P[i + 3]) { o[i] = o[i + 1] = o[i + 2] = 150; o[i + 3] = 255; }
+    if (!P[i + 3]) continue;
+    const gr = (P[i] * 0.3 + P[i + 1] * 0.59 + P[i + 2] * 0.11) * 0.5, a = H[i] ? clamp((H[i] / 255 - lo2) / (hi - lo2), 0, 1) : 0, b = H[i] ? gr : gr * 0.5;
+    o[i] = b * (1 - a) + (231 + 24 * a) * a; o[i + 1] = b * (1 - a) + (102 + 122 * a) * a; o[i + 2] = b * (1 - a) + (36 + 102 * a) * a; o[i + 3] = 255;
   }
   atlasHot.getContext('2d').putImageData(img, 0, 0);
   let seenAll = 0, areaAll = 0, gmax = NaN;
