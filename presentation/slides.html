@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RobotX — Intro slides</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face { font-family: "LM"; src: url("fonts/LM-regular.woff2") format("woff2"); }
+@font-face { font-family: "LM"; font-style: italic; src: url("fonts/LM-italic.woff2") format("woff2"); }
+@font-face { font-family: "LM"; font-weight: bold; src: url("fonts/LM-bold.woff2") format("woff2"); }
+@font-face { font-family: "LM"; font-weight: bold; font-style: italic; src: url("fonts/LM-bold-italic.woff2") format("woff2"); }
+
+:root { --ink: #000; --paper: #fff; --faint: #777; --intel: #0068b5; --x: #2b3fd6; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink);
+  font-family: "LM", "Latin Modern Roman", Georgia, serif; }
+
+/* Fixed 1600x900 canvas, scaled to fit the screen. */
+#deck { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: 0 0; }
+.slide { position: absolute; inset: 0; padding: 70px 110px 80px; display: none; flex-direction: column; }
+.slide.on { display: flex; animation: in .35s ease-out; }
+@keyframes in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+h1 { font-size: 64px; margin: 0 0 8px; }
+h2 { font-size: 52px; margin: 0 0 6px; }
+.rule { border-bottom: 2px solid var(--ink); margin: 0 0 40px; padding-bottom: 14px; display: flex; justify-content: space-between; align-items: end; }
+.rule small { font-size: 20px; font-variant: small-caps; letter-spacing: .05em; color: var(--faint); }
+p, li { font-size: 30px; line-height: 1.4; }
+ul { margin: 0; padding-left: 1.1em; }
+
+/* Title slide: dark, like the logo. */
+.dark { background: radial-gradient(ellipse at 30% 20%, #10302c 0%, #050807 70%); color: #fff; align-items: center; justify-content: center; text-align: center; }
+.dark img { width: 420px; height: 420px; border-radius: 8px; }
+.dark .t1 { font-size: 44px; font-style: italic; margin-top: 18px; }
+.dark .t2 { font-size: 24px; font-variant: small-caps; letter-spacing: .08em; color: #a9b8b4; margin-top: 12px; }
+
+.team { display: grid; grid-template-columns: repeat(4, 1fr); gap: 36px; margin-top: 20px; }
+.member { border: 1.5px solid var(--ink); padding: 28px 22px; text-align: center; }
+.member .av { width: 110px; height: 110px; border-radius: 50%; margin: 0 auto 18px; background: #000; color: #fff;
+  display: grid; place-items: center; font-size: 44px; font-weight: bold; }
+.member .n { font-size: 28px; font-weight: bold; }
+.member .r { font-size: 21px; color: #444; margin-top: 8px; font-style: italic; }
+
+.pipe { display: flex; align-items: stretch; gap: 0; margin: 30px 0 40px; }
+.step { flex: 1; border: 1.5px solid var(--ink); padding: 18px 14px; text-align: center; font-size: 25px; }
+.step b { display: block; font-size: 28px; margin-bottom: 6px; }
+.arrow { align-self: center; font-size: 36px; padding: 0 10px; }
+
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; }
+.card { border: 1.5px solid var(--ink); padding: 22px 24px; }
+.card.intel { border-color: var(--intel); border-width: 2.5px; }
+.card .k { font-size: 30px; font-weight: bold; }
+.card.intel .k { color: var(--intel); }
+.card .d { font-size: 22px; line-height: 1.35; margin-top: 8px; color: #222; }
+.tag { display: inline-block; font-size: 15px; font-variant: small-caps; letter-spacing: .08em; padding: 1px 8px; border: 1px solid currentColor; margin-left: 8px; vertical-align: middle; }
+
+.go { margin-top: 50px; display: inline-block; padding: 22px 54px; font: inherit; font-size: 36px; color: #fff; background: #000; text-decoration: none; }
+.go:hover { background: var(--x); }
+
+#foot { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; padding: 10px 22px; font-size: 15px; color: var(--faint); font-variant: small-caps; letter-spacing: .05em; pointer-events: none; }
+#foot img { height: 26px; vertical-align: middle; margin-right: 8px; border-radius: 3px; }
+body.first #foot { display: none; }
+body.first { background: #050807; }
+</style>
+</head>
+<body class="first">
+<div id="deck">
+
+  <!-- 1. Title -->
+  <section class="slide dark on">
+    <img src="robotx-logo.png" alt="Robot'X logo">
+    <div class="t1">Closed-loop anomaly inspection and language-conditioned sorting on an SO-101 arm</div>
+    <div class="t2">Robot'X · École polytechnique &nbsp;—&nbsp; Intel Physical AI Challenge · ERH 2026, Zurich</div>
+  </section>
+
+  <!-- 2. Team (edit names / roles here) -->
+  <section class="slide">
+    <div class="rule"><h2>The team</h2><small>Robot'X · École polytechnique robotics club</small></div>
+    <div class="team">
+      <div class="member"><div class="av">J</div><div class="n">Justin</div><div class="r">Anomaly detection · Anomalib, OpenVINO</div></div>
+      <div class="member"><div class="av">P</div><div class="n">Pavel</div><div class="r">Perception · brick tracking, wrist-camera scan</div></div>
+      <div class="member"><div class="av">C</div><div class="n">Camed</div><div class="r">Policies · π<sub>0.5</sub> flip and sort, orchestrator</div></div>
+      <div class="member"><div class="av">L</div><div class="n">Louis</div><div class="r">Robot · pick and place, calibration</div></div>
+    </div>
+  </section>
+
+  <!-- 3. What we built -->
+  <section class="slide">
+    <div class="rule"><h2>What the robot does</h2><small>one cube, every face inspected</small></div>
+    <div class="pipe">
+      <div class="step"><b>Scan</b>wrist-camera orbit (IK visual servo)</div><div class="arrow">→</div>
+      <div class="step"><b>Detect</b>PatchCore anomaly map per face</div><div class="arrow">→</div>
+      <div class="step"><b>Flip</b>π<sub>0.5</sub> policy turns the cube</div><div class="arrow">→</div>
+      <div class="step"><b>Re-scan</b>hidden face filled in</div><div class="arrow">→</div>
+      <div class="step"><b>Decide</b>defect or clean</div><div class="arrow">→</div>
+      <div class="step"><b>Sort</b>π<sub>0.5</sub> follows a language instruction</div>
+    </div>
+    <ul>
+      <li>Everything runs <b>on one Intel Core Ultra laptop</b> — no cloud at inference.</li>
+      <li>The decision becomes a <i>sentence</i> sent to a vision-language-action policy.</li>
+    </ul>
+  </section>
+
+  <!-- 4. Intel stack -->
+  <section class="slide">
+    <div class="rule"><h2>Intel technology</h2><small>on-device physical AI</small></div>
+    <div class="grid">
+      <div class="card intel"><div class="k">Core Ultra X9 388H</div><div class="d">The whole demo runs on this laptop: CPU, Arc iGPU and NPU side by side.</div></div>
+      <div class="card intel"><div class="k">OpenVINO</div><div class="d">π<sub>0.5</sub> policy inference on the <b>Arc iGPU</b>; PatchCore exported FP32 + INT8 for NPU / iGPU.</div></div>
+      <div class="card intel"><div class="k">Anomalib</div><div class="d">Intel's anomaly-detection library: PatchCore trained on good bricks only.</div></div>
+      <div class="card intel"><div class="k">Arc GPU · NPU</div><div class="d">Accelerators for the policy and the anomaly model, keeping the CPU free for control.</div></div>
+      <div class="card intel"><div class="k">PyTorch XPU</div><div class="d">Training and fine-tuning on Intel GPUs.</div></div>
+      <div class="card intel"><div class="k">RealSense D415</div><div class="d">Two depth cameras (overhead + side) feeding colour and depth to the policies.</div></div>
+    </div>
+  </section>
+
+  <!-- 5. Other tools -->
+  <section class="slide">
+    <div class="rule"><h2>Our toolbox</h2><small>open source all the way</small></div>
+    <div class="grid">
+      <div class="card"><div class="k">SO-101 arm</div><div class="d">Low-cost 6-DoF arm with a wrist camera.</div></div>
+      <div class="card"><div class="k">LeRobot</div><div class="d">Teleoperation, dataset recording (134 episodes) and policy training.</div></div>
+      <div class="card"><div class="k">π<sub>0.5</sub></div><div class="d">Vision-language-action model, fine-tuned for flip and sort.</div></div>
+      <div class="card"><div class="k">MuJoCo</div><div class="d">Simulated table scene with 5 camera streams and synthetic bricks.</div></div>
+      <div class="card"><div class="k">Inverse kinematics</div><div class="d">Wrist-camera orbit around the cube and pick-and-place.</div></div>
+      <div class="card"><div class="k">Python · WebSockets</div><div class="d">Orchestrator state machine with a live web page.</div></div>
+    </div>
+  </section>
+
+  <!-- 6. Live demo -->
+  <section class="slide" style="align-items:center; justify-content:center; text-align:center">
+    <h1>Live demo</h1>
+    <p>Scan → detect → flip → re-scan → decide → sort</p>
+    <a class="go" id="go" href="index.html">Start the demo →</a>
+  </section>
+</div>
+
+<div id="foot"><span><img src="robotx-logo.png" alt="">Robot'X · École polytechnique</span><span id="num"></span></div>
+
+<script>
+// Demo link: ?demo=http://127.0.0.1:8770 points at the orchestrator page; default is the replay page next to this file.
+const demo = new URLSearchParams(location.search).get('demo');
+if (demo) document.getElementById('go').href = demo;
+
+const slides = [...document.querySelectorAll('.slide')];
+let i = 0;
+function show(n) {
+  i = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, k) => s.classList.toggle('on', k === i));
+  document.body.classList.toggle('first', i === 0);
+  document.getElementById('num').textContent = (i + 1) + ' / ' + slides.length;
+}
+function fit() {
+  const s = Math.min(innerWidth / 1600, innerHeight / 900), d = document.getElementById('deck');
+  d.style.transform = `scale(${s}) translate(-800px, -450px)`;
+}
+addEventListener('resize', fit); fit(); show(0);
+addEventListener('keydown', (e) => {
+  if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); if (i === slides.length - 1) location.href = document.getElementById('go').href; else show(i + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) show(i - 1);
+  else if (e.key === 'f' || e.key === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+addEventListener('click', (e) => { if (!e.target.closest('a')) show(i + 1); });
+</script>
+</body>
+</html>
