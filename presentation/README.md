@@ -39,7 +39,7 @@ screen's aspect ratio, so it fills an ultrawide display.
 
 ## Data: replay of real scans
 
-The page plays back `presentation/data/replay/` (not in git: `data/` is ignored). It holds, for two recorded scans
+The page plays back `presentation/data/replay/` (committed, about 19 MB, so the page runs from a fresh clone). It holds, for two recorded scans
 (before and after the flip), the brick pose in every frame and the six-face maps as known "so far" every 3 frames.
 
 - The bricks are drawn from the tracked pose (`poses.npz`: rotation and distance, the brick kept at the centre of the
@@ -51,7 +51,7 @@ The page plays back `presentation/data/replay/` (not in git: `data/` is ignored)
 - The anomaly threshold `τ` on the page is a display placeholder (60 % of the way from the median to the highest heat):
   the pipeline has no calibrated threshold yet.
 
-Build it (needs a checkout with `perception/robot/traj`, and scan folders that hold `sweep_wrist.mp4`, `poses.npz`
+Rebuild it (needs a checkout with `perception/robot/traj`, and scan folders that hold `sweep_wrist.mp4`, `poses.npz`
 from `poses_any.py` and `heat_KEY.npz` from `heat_ov.py`):
 
 ```text
