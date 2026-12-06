@@ -1,0 +1,250 @@
+{
+  "policy": {
+    "name": "pi05",
+    "source": {
+      "class_path": "physicalai.policies.pi05.policy.Pi05"
+    }
+  },
+  "model": {
+    "runner": {
+      "class_path": "physicalai.inference.runners.single_pass.SinglePass"
+    },
+    "artifacts": {
+      "openvino": "pi05.xml"
+    },
+    "preprocessors": [
+      {
+        "type": "normalize",
+        "stats": {
+          "state": {
+            "mean": [
+              5.364629874535643,
+              -12.602732500149123,
+              47.924836683727726,
+              17.870519768236175,
+              -46.724438854269074,
+              23.134467724807138
+            ],
+            "std": [
+              8.392992643454443,
+              42.43391488835312,
+              42.04888164994523,
+              66.25599671369777,
+              8.729592673446069,
+              11.809547225590324
+            ],
+            "min": [
+              -33.25740432739258,
+              -98.74055480957031,
+              -97.56317901611328,
+              -98.48739624023438,
+              -75.38461303710938,
+              1.6756032705307007
+            ],
+            "max": [
+              39.407745361328125,
+              90.84803009033203,
+              99.63899230957031,
+              97.14286041259766,
+              -4.126984119415283,
+              56.90348434448242
+            ],
+            "q01": [
+              -33.25740432749258,
+              -98.74055480967031,
+              -97.39674246875828,
+              -98.40335845957266,
+              -75.38461303720938,
+              1.6756032704307007
+            ],
+            "q99": [
+              39.40393488302761,
+              89.84585964289067,
+              99.62705729124245,
+              97.1240284796216,
+              -4.369593351326106,
+              56.90305904865851
+            ],
+            "type": "STATE",
+            "name": "state",
+            "shape": [
+              6
+            ]
+          }
+        },
+        "mode": "quantiles"
+      },
+      {
+        "type": "pi05",
+        "image_resolution": [
+          224,
+          224
+        ],
+        "empty_cameras": 0
+      },
+      {
+        "type": "noise",
+        "shape": [
+          50,
+          32
+        ]
+      },
+      {
+        "type": "ov_tokenizer",
+        "artifact": "tokenizer.xml"
+      }
+    ],
+    "postprocessors": [
+      {
+        "type": "denormalize",
+        "stats": {
+          "action": {
+            "mean": [
+              5.354146715339089,
+              -14.173156063615952,
+              46.26227219547042,
+              17.52709274587966,
+              -46.68563287144425,
+              17.58638560662849
+            ],
+            "std": [
+              8.532051197575635,
+              42.78142433038193,
+              42.91808585177801,
+              66.8132791387612,
+              8.796978480843633,
+              16.84288395816993
+            ],
+            "min": [
+              -33.68328857421875,
+              -100.0,
+              -99.19426727294922,
+              -99.55752563476562,
+              -75.5799789428711,
+              0.0
+            ],
+            "max": [
+              39.89501190185547,
+              88.46479797363281,
+              100.0,
+              100.0,
+              -3.296703338623047,
+              57.399837493896484
+            ],
+            "q01": [
+              -33.68328857431875,
+              -99.50050890303044,
+              -98.3964459018056,
+              -99.13666236638079,
+              -75.5799789429711,
+              -1e-10
+            ],
+            "q99": [
+              39.89260802559244,
+              85.72386923570804,
+              99.47495474442881,
+              99.99765486735171,
+              -3.878249991326737,
+              57.3942686584786
+            ],
+            "type": "ACTION",
+            "name": "action",
+            "shape": [
+              6
+            ]
+          }
+        },
+        "mode": "quantiles"
+      }
+    ],
+    "input_features": [
+      {
+        "class_path": "physicalai.inference.data.features.InferenceFeature",
+        "init_args": {
+          "ftype": "STATE",
+          "shape": [
+            6
+          ],
+          "name": "state",
+          "dtype": "float32"
+        }
+      },
+      {
+        "class_path": "physicalai.inference.data.features.InferenceFeature",
+        "init_args": {
+          "ftype": "VISUAL",
+          "shape": [
+            3,
+            480,
+            640
+          ],
+          "name": "images.wrist",
+          "dtype": "float32"
+        }
+      },
+      {
+        "class_path": "physicalai.inference.data.features.InferenceFeature",
+        "init_args": {
+          "ftype": "VISUAL",
+          "shape": [
+            3,
+            480,
+            640
+          ],
+          "name": "images.overhead",
+          "dtype": "float32"
+        }
+      },
+      {
+        "class_path": "physicalai.inference.data.features.InferenceFeature",
+        "init_args": {
+          "ftype": "VISUAL",
+          "shape": [
+            3,
+            480,
+            640
+          ],
+          "name": "images.side",
+          "dtype": "float32"
+        }
+      },
+      {
+        "class_path": "physicalai.inference.data.features.InferenceFeature",
+        "init_args": {
+          "ftype": "LANGUAGE",
+          "shape": [],
+          "name": "task",
+          "dtype": "string"
+        }
+      },
+      {
+        "class_path": "physicalai.inference.data.features.InferenceFeature",
+        "init_args": {
+          "ftype": "COMMON",
+          "shape": [
+            50,
+            32
+          ],
+          "name": "noise",
+          "dtype": "float32"
+        }
+      }
+    ],
+    "output_features": [
+      {
+        "class_path": "physicalai.inference.data.features.InferenceFeature",
+        "init_args": {
+          "ftype": "ACTION",
+          "shape": [
+            50,
+            6
+          ],
+          "name": "action",
+          "dtype": "float32"
+        }
+      }
+    ]
+  },
+  "format": "policy_package",
+  "version": "1.1"
+}
