@@ -166,14 +166,14 @@ const verdict = () => (stats.max >= tau ? 'defect' : 'clean');
 const instruction = (v) => $(v === 'defect' ? 'instrDefect' : 'instrClean').value.trim();
 
 // ───────────────────────── sequencing ─────────────────────────
-let stage = 0, prog = 1, running = false, auto = false, autoWait = 0, t0 = null;
+let stage = 0, prog = 1, running = false, auto = false, autoWait = 0, t0 = null, ready = false;
 let U = I3, dragging = null;                  // extra rotation added by dragging, on top of the tracked pose
 const nFrames = (s) => (D.scans[s] ? D.scans[s].frames.length : 0);
 const duration = (k) => [0, nFrames(0) / 30, 2.6, nFrames(1) / 30, 1.6, 0.4][k] || 0.01;
 
 function start(k) { stage = k; prog = 0; running = true; if (t0 === null) t0 = performance.now(); if (k === 1 || k === 3) U = I3; }   // a scan starts on the tracked pose
 function advance() {
-  if (!D) return;
+  if (!ready) return;                       // keys pressed while the replay is still loading are ignored
   if (running) { prog = 1; running = false; return; }
   if (stage < STAGES.length - 1) start(stage + 1);
 }
@@ -192,7 +192,7 @@ function tick(dt) {
 function current() {
   const scanOf = { 1: 0, 3: 1 }[stage], last = (s) => { const m = D.scans[s] && D.scans[s].marks; return m && m.length ? m[m.length - 1] : null; };
   if (scanOf !== undefined && D.scans[scanOf]) {
-    const n = nFrames(scanOf), k = Math.min(n - 1, Math.floor(prog * n)), marks = D.scans[scanOf].marks;
+    const n = nFrames(scanOf), k = clamp(Math.floor(prog * n), 0, n - 1), marks = D.scans[scanOf].marks;
     let m = scanOf ? last(0) : null;
     for (const c of marks) { if (c.frame <= k) m = c; else break; }
     return { mark: m, pose: poses[scanOf][k], frame: k, n };
@@ -303,7 +303,7 @@ load().then(() => {
   buildWorld($('worldTex'), 'tex'); buildWorld($('worldAno'), 'ano');
   layout();
   let last = performance.now();
-  const frame = (now) => { tick(Math.min(0.1, (now - last) / 1000)); last = now; render(); requestAnimationFrame(frame); };
-  requestAnimationFrame(frame);
+  const frame = (now) => { requestAnimationFrame(frame); tick(clamp((now - last) / 1000, 0, 0.1)); last = now; render(); };
+  ready = true; requestAnimationFrame(frame);
 }).catch((err) => { $('status').textContent = 'no replay data in data/replay/ — build it with tools/build_replay.py (see README)'; console.error(err); });
 })();
