@@ -1,0 +1,4 @@
+{"cases": [
+ {"name": "probe_r18_red_f0", "colours": ["red"], "fold": 0, "backbone": "resnet18", "save_maps": true},
+ {"name": "probe_padim_all_f0", "fold": 0, "model": "padim", "backbone": "resnet18", "layers": ["layer1", "layer2", "layer3"], "train_step": 12, "test_step": 8}
+]}

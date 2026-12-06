@@ -1,0 +1,1490 @@
+{
+ "note": "Duplo 2x2 bricks, 4 colours, wrist camera turn (collect path, ~7 s). Labels per capture. 'defect' = black tape and/or marker strokes/white patch, see note; the defect is hidden in part of the frames.",
+ "scans": [
+  {
+   "scan": "cap_20261206_071227",
+   "colour": "blue",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 105.0,
+   "frames": 202,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    248.3,
+    -38.5,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_071326",
+   "colour": "blue",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 104.6,
+   "frames": 201,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    250.6,
+    4.5,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_071500",
+   "colour": "blue",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 104.7,
+   "frames": 199,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    245.9,
+    -68.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_071659",
+   "colour": "blue",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 103.6,
+   "frames": 207,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    196.8,
+    -94.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_071750",
+   "colour": "blue",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 105.0,
+   "frames": 201,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    223.5,
+    84.5,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_072035",
+   "colour": "blue",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 104.3,
+   "frames": 201,
+   "note": "defect = thin dark marks/slivers on two side walls (seen only in 2nd half of turn)",
+   "confidence": "high",
+   "brick_mm": [
+    263.6,
+    -12.3,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_072323",
+   "colour": "blue",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 104.5,
+   "frames": 201,
+   "note": "defect = black ring on top face between the studs",
+   "confidence": "high",
+   "brick_mm": [
+    268.9,
+    43.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_072902",
+   "colour": "blue",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 105.1,
+   "frames": 208,
+   "note": "defect = black tape + white patch on a side wall, visible only in first third of the turn",
+   "confidence": "high",
+   "brick_mm": [
+    206.3,
+    -76.6,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_073036",
+   "colour": "blue",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 107.4,
+   "frames": 200,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    246.2,
+    -14.8,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_073121",
+   "colour": "blue",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 107.4,
+   "frames": 201,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    246.9,
+    18.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_073204",
+   "colour": "blue",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 107.8,
+   "frames": 199,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    248.2,
+    53.2,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_073254",
+   "colour": "blue",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 107.1,
+   "frames": 201,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    241.9,
+    -63.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_073536",
+   "colour": "blue",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 108.1,
+   "frames": 206,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    216.9,
+    -87.1,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_073803",
+   "colour": "blue",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 107.4,
+   "frames": 199,
+   "note": "defect = faint dark smears on one side wall + small dark bit at a corner; hard to see",
+   "confidence": "medium",
+   "brick_mm": [
+    241.9,
+    -7.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_073941",
+   "colour": "blue",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 107.4,
+   "frames": 201,
+   "note": "defect = crumpled black tape in the central tube + white patch on a wall",
+   "confidence": "high",
+   "brick_mm": [
+    240.0,
+    41.5,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_074138",
+   "colour": "blue",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 107.4,
+   "frames": 202,
+   "note": "defect = dark green marker strokes on side walls (marker, not tape)",
+   "confidence": "high",
+   "brick_mm": [
+    224.4,
+    -51.0,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_074251",
+   "colour": "blue",
+   "pose": "side",
+   "label": "good",
+   "hue": 104.3,
+   "frames": 200,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    241.1,
+    -8.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_074337",
+   "colour": "blue",
+   "pose": "side",
+   "label": "good",
+   "hue": 105.1,
+   "frames": 200,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    238.9,
+    -4.8,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_074425",
+   "colour": "blue",
+   "pose": "side",
+   "label": "good",
+   "hue": 103.3,
+   "frames": 203,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    233.7,
+    26.2,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_074513",
+   "colour": "blue",
+   "pose": "side",
+   "label": "good",
+   "hue": 104.7,
+   "frames": 199,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    234.3,
+    -49.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_074609",
+   "colour": "blue",
+   "pose": "side",
+   "label": "good",
+   "hue": 104.6,
+   "frames": 205,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    230.7,
+    -54.2,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_074750",
+   "colour": "blue",
+   "pose": "side",
+   "label": "defect",
+   "hue": 103.3,
+   "frames": 198,
+   "note": "defect = green marker lines and circles on walls (marker, not tape)",
+   "confidence": "high",
+   "brick_mm": [
+    240.9,
+    19.2,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_074906",
+   "colour": "blue",
+   "pose": "side",
+   "label": "defect",
+   "hue": 104.4,
+   "frames": 203,
+   "note": "defect = WHITE patch (sticker/tape residue) on one wall; nothing black seen",
+   "confidence": "medium",
+   "brick_mm": [
+    248.7,
+    -31.3,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_075024",
+   "colour": "blue",
+   "pose": "side",
+   "label": "defect",
+   "hue": 105.7,
+   "frames": 199,
+   "note": "defect = black tape sliver sticking out between the studs",
+   "confidence": "high",
+   "brick_mm": [
+    240.7,
+    -14.3,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_075301",
+   "colour": "red",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 174.2,
+   "frames": 201,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    247.3,
+    -13.9,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_075340",
+   "colour": "red",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 174.8,
+   "frames": 198,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    251.7,
+    20.2,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_075430",
+   "colour": "red",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 175.1,
+   "frames": 203,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    233.3,
+    41.2,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_075508",
+   "colour": "red",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 174.3,
+   "frames": 202,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    229.8,
+    -43.2,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_075601",
+   "colour": "red",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 174.3,
+   "frames": 205,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    225.1,
+    -67.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_075746",
+   "colour": "red",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 174.3,
+   "frames": 204,
+   "note": "defect = black marker strokes on one side wall, visible only in first half of turn",
+   "confidence": "high",
+   "brick_mm": [
+    232.5,
+    -6.9,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_080316",
+   "colour": "red",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 174.7,
+   "frames": 204,
+   "note": "defect = black marker strokes on walls + small white patch",
+   "confidence": "high",
+   "brick_mm": [
+    235.5,
+    15.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_080429",
+   "colour": "red",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 174.2,
+   "frames": 205,
+   "note": "defect = black tape + white tape on the stud face",
+   "confidence": "high",
+   "brick_mm": [
+    231.0,
+    -44.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_080546",
+   "colour": "red",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 174.3,
+   "frames": 203,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    233.4,
+    -13.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_080632",
+   "colour": "red",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 174.1,
+   "frames": 202,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    233.4,
+    -9.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_080710",
+   "colour": "red",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 174.5,
+   "frames": 205,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    229.2,
+    16.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_080757",
+   "colour": "red",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 174.2,
+   "frames": 204,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    225.3,
+    -57.3,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_080839",
+   "colour": "red",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 174.3,
+   "frames": 199,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    228.5,
+    -65.3,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_081053",
+   "colour": "red",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 174.1,
+   "frames": 201,
+   "note": "defect = black marker outline drawn on a side wall, visible in 2nd half of turn",
+   "confidence": "high",
+   "brick_mm": [
+    246.0,
+    -12.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_081341",
+   "colour": "red",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 174.0,
+   "frames": 211,
+   "note": "defect = white tape in the hollow + black tape on a wall edge",
+   "confidence": "high",
+   "brick_mm": [
+    212.6,
+    -6.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_081548",
+   "colour": "red",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 174.2,
+   "frames": 206,
+   "note": "defect = black tape on a corner + white tape on another corner",
+   "confidence": "high",
+   "brick_mm": [
+    223.9,
+    -56.9,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_081733",
+   "colour": "red",
+   "pose": "side",
+   "label": "good",
+   "hue": 173.8,
+   "frames": 213,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    204.7,
+    -2.8,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_081811",
+   "colour": "red",
+   "pose": "side",
+   "label": "good",
+   "hue": 174.3,
+   "frames": 212,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    212.7,
+    16.3,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_081901",
+   "colour": "red",
+   "pose": "side",
+   "label": "good",
+   "hue": 175.0,
+   "frames": 211,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    215.4,
+    27.3,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_081945",
+   "colour": "red",
+   "pose": "side",
+   "label": "good",
+   "hue": 173.9,
+   "frames": 211,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    215.6,
+    -44.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_082035",
+   "colour": "red",
+   "pose": "side",
+   "label": "good",
+   "hue": 173.9,
+   "frames": 214,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    201.8,
+    -66.6,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_082129",
+   "colour": "red",
+   "pose": "side",
+   "label": "defect",
+   "hue": 174.4,
+   "frames": 204,
+   "note": "defect = black tape strip across a wall",
+   "confidence": "high",
+   "brick_mm": [
+    229.9,
+    -11.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_082330",
+   "colour": "red",
+   "pose": "side",
+   "label": "defect",
+   "hue": 174.7,
+   "frames": 200,
+   "note": "defect = black triangle (tape) on a wall + white tape on the studs",
+   "confidence": "high",
+   "brick_mm": [
+    236.3,
+    32.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_082510",
+   "colour": "red",
+   "pose": "side",
+   "label": "defect",
+   "hue": 174.2,
+   "frames": 200,
+   "note": "defect = black marker/tape along several edges",
+   "confidence": "high",
+   "brick_mm": [
+    233.3,
+    -67.9,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_084243",
+   "colour": "beige",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 25.5,
+   "frames": 204,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    231.9,
+    -8.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_084346",
+   "colour": "beige",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 25.9,
+   "frames": 204,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    232.9,
+    29.2,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_084432",
+   "colour": "beige",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 25.4,
+   "frames": 206,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    215.1,
+    58.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_084518",
+   "colour": "beige",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 24.1,
+   "frames": 210,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    214.0,
+    -30.3,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_084557",
+   "colour": "beige",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 23.4,
+   "frames": 215,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    204.1,
+    -45.1,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_084717",
+   "colour": "beige",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 24.3,
+   "frames": 212,
+   "note": "defect = green marker dot between studs + blue dot on a wall (marker, not tape)",
+   "confidence": "high",
+   "brick_mm": [
+    214.8,
+    -3.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_085121",
+   "colour": "beige",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 24.8,
+   "frames": 204,
+   "note": "REDO SURPLUS: ok capture, never ticked; operator re-captured 90 s later. Black tape on the stud face, usable",
+   "confidence": "high",
+   "brick_mm": [
+    231.1,
+    -7.8,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_085246",
+   "colour": "beige",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 24.8,
+   "frames": 201,
+   "note": "defect = green marker line on one wall, faint, visible only in first third; video a bit soft. Was ticked as defect-2 AND defect-3 (defect-3 unticked later and redone)",
+   "confidence": "medium",
+   "brick_mm": [
+    240.5,
+    15.8,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_085413",
+   "colour": "beige",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 22.0,
+   "frames": 207,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    226.5,
+    -2.5,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_085449",
+   "colour": "beige",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 22.2,
+   "frames": 204,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    229.4,
+    17.1,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_085535",
+   "colour": "beige",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 21.7,
+   "frames": 210,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    215.8,
+    -22.9,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_085627",
+   "colour": "beige",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 23.9,
+   "frames": 209,
+   "note": "LOG/PICTURE DISAGREE: highlighted beige-studs_down-good-4 but brick is STUDS UP; never ticked, operator redid it (cap_20261206_085848). Filed by picture -> surplus",
+   "confidence": "high",
+   "brick_mm": [
+    210.8,
+    -65.5,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_085848",
+   "colour": "beige",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 22.1,
+   "frames": 204,
+   "note": "ticked 09:00 as studs_down-good-4 (redo of 085627)",
+   "confidence": "high",
+   "brick_mm": [
+    219.6,
+    -67.1,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_090038",
+   "colour": "beige",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 24.9,
+   "frames": 215,
+   "note": "defect = black marker strokes on a side wall, 2nd half of turn",
+   "confidence": "high",
+   "brick_mm": [
+    211.7,
+    16.1,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_090147",
+   "colour": "beige",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 23.3,
+   "frames": 205,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    224.0,
+    51.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_090418",
+   "colour": "beige",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 21.8,
+   "frames": 209,
+   "note": "defect = black tape on several wall edges",
+   "confidence": "high",
+   "brick_mm": [
+    219.3,
+    1.9,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_090543",
+   "colour": "beige",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 21.9,
+   "frames": 210,
+   "note": "defect = black tape in the hollow + grey smear on a wall",
+   "confidence": "high",
+   "brick_mm": [
+    219.3,
+    -10.2,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_090756",
+   "colour": "beige",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 23.2,
+   "frames": 201,
+   "note": "defect = green wavy marker line on one wall (marker, not tape), first half of turn",
+   "confidence": "high",
+   "brick_mm": [
+    246.5,
+    30.2,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_090939",
+   "colour": "beige",
+   "pose": "side",
+   "label": "good",
+   "hue": 24.3,
+   "frames": 202,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    238.3,
+    1.6,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_091024",
+   "colour": "beige",
+   "pose": "side",
+   "label": "good",
+   "hue": 26.0,
+   "frames": 201,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    238.5,
+    59.0,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_091100",
+   "colour": "beige",
+   "pose": "side",
+   "label": "good",
+   "hue": 25.7,
+   "frames": 203,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    232.9,
+    28.5,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_091138",
+   "colour": "beige",
+   "pose": "side",
+   "label": "good",
+   "hue": 22.5,
+   "frames": 209,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    215.0,
+    -41.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_091216",
+   "colour": "beige",
+   "pose": "side",
+   "label": "good",
+   "hue": 23.2,
+   "frames": 211,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    218.8,
+    -6.0,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_091346",
+   "colour": "beige",
+   "pose": "side",
+   "label": "defect",
+   "hue": 23.7,
+   "frames": 202,
+   "note": "defect = dark marker strokes on the end wall",
+   "confidence": "high",
+   "brick_mm": [
+    233.4,
+    -5.6,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_091516",
+   "colour": "beige",
+   "pose": "side",
+   "label": "defect",
+   "hue": 23.4,
+   "frames": 215,
+   "note": "defect = black tape on a corner + blue marker dot",
+   "confidence": "high",
+   "brick_mm": [
+    209.0,
+    -6.0,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_091636",
+   "colour": "beige",
+   "pose": "side",
+   "label": "defect",
+   "hue": 23.8,
+   "frames": 205,
+   "note": "defect = dark tape in the hollow + green marker V on a wall",
+   "confidence": "high",
+   "brick_mm": [
+    223.7,
+    -37.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_092034",
+   "colour": "green",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 78.0,
+   "frames": 211,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    215.1,
+    -21.8,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_092112",
+   "colour": "green",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 76.2,
+   "frames": 204,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    224.5,
+    21.8,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_092150",
+   "colour": "green",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 77.8,
+   "frames": 210,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    219.1,
+    -29.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_092229",
+   "colour": "green",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 77.3,
+   "frames": 200,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    246.4,
+    -24.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_092311",
+   "colour": "green",
+   "pose": "studs_up",
+   "label": "good",
+   "hue": 76.6,
+   "frames": 209,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    213.3,
+    50.8,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_092455",
+   "colour": "green",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 81.2,
+   "frames": 209,
+   "note": "REDO SURPLUS: ok capture, never ticked; operator re-captured (092623). Crumpled black tape on the stud face, usable",
+   "confidence": "high",
+   "brick_mm": [
+    222.7,
+    -13.8,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_092623",
+   "colour": "green",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 77.3,
+   "frames": 212,
+   "note": "defect = dark marker strokes on side walls",
+   "confidence": "high",
+   "brick_mm": [
+    211.2,
+    1.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_092729",
+   "colour": "green",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 78.6,
+   "frames": 214,
+   "note": "defect = crumpled black tape on the stud face",
+   "confidence": "high",
+   "brick_mm": [
+    205.7,
+    -21.5,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_092840",
+   "colour": "green",
+   "pose": "studs_up",
+   "label": "defect",
+   "hue": 78.3,
+   "frames": 211,
+   "note": "defect = dark blue marker stroke between studs + white patch on a wall",
+   "confidence": "high",
+   "brick_mm": [
+    210.8,
+    -47.1,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093009",
+   "colour": "green",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 79.7,
+   "frames": 211,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    212.9,
+    -16.8,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093053",
+   "colour": "green",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 79.8,
+   "frames": 214,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    210.8,
+    22.0,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093143",
+   "colour": "green",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 80.2,
+   "frames": 211,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    200.8,
+    53.1,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093234",
+   "colour": "green",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 80.0,
+   "frames": 207,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    210.9,
+    -65.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093316",
+   "colour": "green",
+   "pose": "studs_down",
+   "label": "good",
+   "hue": 79.9,
+   "frames": 201,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    246.5,
+    -24.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093419",
+   "colour": "green",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 80.0,
+   "frames": 199,
+   "note": "defect = dark tape strip + blue dots on the walls, 2nd half of turn",
+   "confidence": "high",
+   "brick_mm": [
+    252.2,
+    -21.6,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093515",
+   "colour": "green",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 80.3,
+   "frames": 211,
+   "note": "defect = small dark-blue mark on one wall corner; small and easy to miss",
+   "confidence": "medium",
+   "brick_mm": [
+    194.0,
+    -8.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093704",
+   "colour": "green",
+   "pose": "studs_down",
+   "label": "defect",
+   "hue": 81.0,
+   "frames": 201,
+   "note": "defect = black tape in the central tube + white patch on a wall",
+   "confidence": "high",
+   "brick_mm": [
+    226.5,
+    -76.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093800",
+   "colour": "green",
+   "pose": "side",
+   "label": "good",
+   "hue": 77.8,
+   "frames": 208,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    220.0,
+    -1.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093834",
+   "colour": "green",
+   "pose": "side",
+   "label": "good",
+   "hue": 76.3,
+   "frames": 210,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    214.8,
+    36.7,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093913",
+   "colour": "green",
+   "pose": "side",
+   "label": "good",
+   "hue": 78.5,
+   "frames": 214,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    207.9,
+    -30.3,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_093958",
+   "colour": "green",
+   "pose": "side",
+   "label": "good",
+   "hue": 76.2,
+   "frames": 204,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    211.8,
+    -83.3,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_094041",
+   "colour": "green",
+   "pose": "side",
+   "label": "good",
+   "hue": 77.4,
+   "frames": 202,
+   "note": "",
+   "confidence": "high",
+   "brick_mm": [
+    243.2,
+    -13.4,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_094132",
+   "colour": "green",
+   "pose": "side",
+   "label": "defect",
+   "hue": 78.1,
+   "frames": 204,
+   "note": "defect = dark marker scribble on a wall (marker, not tape)",
+   "confidence": "high",
+   "brick_mm": [
+    237.4,
+    -10.6,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_094237",
+   "colour": "green",
+   "pose": "side",
+   "label": "defect",
+   "hue": 76.2,
+   "frames": 203,
+   "note": "defect = black tape between studs + white patch",
+   "confidence": "high",
+   "brick_mm": [
+    237.1,
+    30.8,
+    10.0
+   ]
+  },
+  {
+   "scan": "cap_20261206_094334",
+   "colour": "green",
+   "pose": "side",
+   "label": "defect",
+   "hue": 78.4,
+   "frames": 201,
+   "note": "defect = dark marker/tape strip on a wall + white patch in the hollow",
+   "confidence": "high",
+   "brick_mm": [
+    240.1,
+    -37.9,
+    10.0
+   ]
+  }
+ ]
+}
