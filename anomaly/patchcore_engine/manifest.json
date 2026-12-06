@@ -1,0 +1,311 @@
+{
+ "note": "Blue Duplo 2x2 bricks, wrist camera, vertical inspection turn. Labels are per scan: in a defect scan many frames do not show the defect. '?' = not confirmed whether it is a physically different brick.",
+ "files": {
+  "sweep_1080.mp4": "1920x1080 recorded",
+  "sweep_720.mp4": "1280x720 = 1080p scaled by 1/1.5",
+  "sweep_wrist.mp4": "640x480 = centre 1440x1080 of 1080p scaled by 1/2.25",
+  "sweep_states.npy": "one row per frame: time, 5 joint readings in lerobot units, gripper"
+ },
+ "scans": [
+  {
+   "scan": "cube2_bleu/scan1",
+   "frames": 509,
+   "brick_mm": [
+    188.8,
+    33.2
+   ],
+   "label": "good",
+   "cube": "blue2",
+   "pose": "studs_up",
+   "defect": ""
+  },
+  {
+   "scan": "cube2_bleu/scan2",
+   "frames": 493,
+   "brick_mm": [
+    214.4,
+    94.0
+   ],
+   "label": "defect",
+   "cube": "blue2",
+   "pose": "studs_up",
+   "defect": "small dark cross on one side wall"
+  },
+  {
+   "scan": "cube3_bleu/scan1",
+   "frames": 495,
+   "brick_mm": [
+    194.8,
+    20.1
+   ],
+   "label": "defect",
+   "cube": "blue3?",
+   "pose": "studs_up",
+   "defect": "4 marks: thick dark stroke on top between studs, cross on a wall, 2 faint ones"
+  },
+  {
+   "scan": "cube4_bleu/scan1",
+   "frames": 509,
+   "brick_mm": [
+    181.5,
+    17.7
+   ],
+   "label": "defect",
+   "cube": "blue4?",
+   "pose": "studs_up",
+   "defect": "grey patch on a wall near the top edge"
+  },
+  {
+   "scan": "cube5_bleu/scan1",
+   "frames": 510,
+   "brick_mm": [
+    204.4,
+    50.7
+   ],
+   "label": "defect",
+   "cube": "blue5?",
+   "pose": "studs_up",
+   "defect": "black tape over one stud (top face)"
+  },
+  {
+   "scan": "cube5_bleu/scan2",
+   "frames": 510,
+   "brick_mm": [
+    186.0,
+    69.6
+   ],
+   "label": "defect",
+   "cube": "blue5?",
+   "pose": "flank",
+   "defect": "black tape triangle on a wall at the hollow rim"
+  },
+  {
+   "scan": "pos1_v2/scan1",
+   "frames": 508,
+   "brick_mm": [
+    190.9,
+    -4.8
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "flank",
+   "defect": ""
+  },
+  {
+   "scan": "pos1_v2/scan2",
+   "frames": 508,
+   "brick_mm": [
+    192.8,
+    22.8
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "flank",
+   "defect": ""
+  },
+  {
+   "scan": "pos1_v2/scan3",
+   "frames": 509,
+   "brick_mm": [
+    206.7,
+    -16.4
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "flank",
+   "defect": ""
+  },
+  {
+   "scan": "pos1_v2/scan4",
+   "frames": 509,
+   "brick_mm": [
+    160.0,
+    -63.4
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "flank",
+   "defect": ""
+  },
+  {
+   "scan": "pos2/scan1",
+   "frames": 510,
+   "brick_mm": [
+    200.4,
+    38.9
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "studs_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos2/scan2",
+   "frames": 510,
+   "brick_mm": [
+    178.1,
+    54.2
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "studs_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos2/scan3",
+   "frames": 509,
+   "brick_mm": [
+    154.3,
+    78.5
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "studs_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos2/scan4",
+   "frames": 509,
+   "brick_mm": [
+    156.5,
+    79.6
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "studs_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos2/scan5",
+   "frames": 499,
+   "brick_mm": [
+    164.7,
+    66.2
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "studs_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos3/scan1",
+   "frames": 508,
+   "brick_mm": [
+    197.5,
+    -73.7
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "studs_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos3/scan2",
+   "frames": 510,
+   "brick_mm": [
+    249.2,
+    -17.1
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "studs_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos3/scan3",
+   "frames": 509,
+   "brick_mm": [
+    225.7,
+    46.6
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "studs_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos3/scan4",
+   "frames": 509,
+   "brick_mm": [
+    197.4,
+    -77.0
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "studs_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos3/scan5",
+   "frames": 508,
+   "brick_mm": [
+    177.6,
+    57.4
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "studs_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos4_hollow_up/scan1",
+   "frames": 509,
+   "brick_mm": [
+    240.5,
+    -4.6
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "hollow_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos4_hollow_up/scan2",
+   "frames": 509,
+   "brick_mm": [
+    196.7,
+    -13.0
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "hollow_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos4_hollow_up/scan3",
+   "frames": 508,
+   "brick_mm": [
+    164.5,
+    87.1
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "hollow_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos4_hollow_up/scan4",
+   "frames": 508,
+   "brick_mm": [
+    228.3,
+    38.8
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "hollow_up",
+   "defect": ""
+  },
+  {
+   "scan": "pos4_hollow_up/scan5",
+   "frames": 508,
+   "brick_mm": [
+    164.2,
+    88.4
+   ],
+   "label": "good",
+   "cube": "blue1",
+   "pose": "hollow_up",
+   "defect": ""
+  }
+ ]
+}
