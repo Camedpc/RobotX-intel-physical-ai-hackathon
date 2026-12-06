@@ -23,8 +23,8 @@ sub { font-size: .7em; line-height: 0; }
 
 header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; border-bottom: 2px solid var(--rule); padding-bottom: 10px; }
 .head-title { text-align: center; }
-h1 { font-size: 34px; font-weight: normal; margin: 0; letter-spacing: .01em; }
-.subtitle { font-size: 19px; font-style: italic; margin-top: 2px; }
+
+.subtitle { font-size: 26px; font-style: italic; }
 .authors { font-size: 16px; margin-top: 4px; font-variant: small-caps; letter-spacing: .04em; }
 .authors .pi { font-variant: normal; }
 .head-side { font-size: 15px; font-variant: small-caps; letter-spacing: .05em; }
@@ -62,20 +62,14 @@ figcaption { font-size: 19px; position: relative; z-index: 2; }
 .scene { flex: 1 1 0; min-height: 0; perspective: 1500px; position: relative; cursor: grab; touch-action: none; user-select: none; }
 .scene:active { cursor: grabbing; }
 .world, .cube { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
-.face { position: absolute; left: calc(var(--s) / -2); top: calc(var(--s) / -2); width: var(--s); height: var(--s); backface-visibility: hidden; }
+.face { position: absolute; left: calc(var(--s) / -2); top: calc(var(--s) / -2); width: var(--s); height: var(--s); backface-visibility: hidden;
+  outline: 2px solid var(--ink); outline-offset: -1px; }   /* edges drawn once, and they cover the seams between faces */
 .f-front  { transform: translateZ(calc(var(--s) / 2)); }
 .f-right  { transform: rotateY(90deg) translateZ(calc(var(--s) / 2)); }
 .f-back   { transform: rotateY(180deg) translateZ(calc(var(--s) / 2)); }
 .f-left   { transform: rotateY(-90deg) translateZ(calc(var(--s) / 2)); }
 .f-top    { transform: rotateX(90deg) translateZ(calc(var(--s) / 2)); }
 .f-bottom { transform: rotateX(-90deg) translateZ(calc(var(--s) / 2)); }
-.table { position: absolute; width: calc(var(--s) * 1.6); height: calc(var(--s) * 1.6); left: calc(var(--s) * -.8); top: calc(var(--s) * -.8);
-  transform: rotateX(90deg) translateZ(calc(var(--s) / -2 - 1px));
-  border: 1px solid var(--ink);
-  background:
-    repeating-linear-gradient(0deg, transparent 0 calc(var(--s) * .2 - 1px), #cfcfcf calc(var(--s) * .2 - 1px) calc(var(--s) * .2)),
-    repeating-linear-gradient(90deg, transparent 0 calc(var(--s) * .2 - 1px), #cfcfcf calc(var(--s) * .2 - 1px) calc(var(--s) * .2)),
-    rgba(255,255,255,.85); }
 .orbit { position: absolute; width: calc(var(--s) * 1.9); height: calc(var(--s) * 1.9); left: calc(var(--s) * -.95); top: calc(var(--s) * -.95);
   transform: translateY(calc(var(--s) * -.65)) rotateX(90deg); border: 1px dashed var(--ink); border-radius: 50%; opacity: 0; transition: opacity .3s; }
 .cam { position: absolute; width: 22px; height: 22px; left: -11px; top: -11px; background: var(--ink); border: 2px solid var(--paper); outline: 1px solid var(--ink); opacity: 0; transition: opacity .3s; }
@@ -89,5 +83,5 @@ figcaption { font-size: 19px; position: relative; z-index: 2; }
 .net { flex: 1 1 0; min-height: 0; }
 .net canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
 
-footer { border-top: 1px solid var(--rule); padding-top: 5px; font-size: 13px; display: flex; justify-content: space-between; color: #444; }
-kbd { font-family: var(--mono); font-size: 12px; border: 1px solid #444; padding: 0 4px; margin: 0 1px; }
+
+

@@ -53,14 +53,14 @@ hatch.width = hatch.height = TEX;
 {
   const c = hatch.getContext('2d');
   c.fillStyle = '#fff'; c.fillRect(0, 0, TEX, TEX);
-  c.strokeStyle = '#9a9a9a'; c.lineWidth = 1;
-  for (let k = -TEX; k < TEX; k += 8) { c.beginPath(); c.moveTo(k, TEX); c.lineTo(k + TEX, 0); c.stroke(); }
+  c.strokeStyle = '#a8a8a8'; c.lineWidth = 2;
+  for (let k = -TEX; k < TEX; k += 12) { c.beginPath(); c.moveTo(k, TEX); c.lineTo(k + TEX, 0); c.stroke(); }
 }
 
 const views = { tex: {}, ano: {} };     // kind → face → 2d context
 const worlds = [];
 function buildWorld(el, kind) {
-  el.innerHTML = '<div class="table"></div><div class="orbit"></div><div class="cube"></div><div class="cam"></div>';
+  el.innerHTML = '<div class="orbit"></div><div class="cube"></div><div class="cam"></div>';
   const cube = el.querySelector('.cube');
   for (const f of FACES) {
     const cv = document.createElement('canvas');
@@ -92,7 +92,6 @@ function drawFace(kind, f) {
       if (s >= TAU) { c.lineWidth = 2; c.strokeStyle = '#000'; c.strokeRect(x + 1, y + 1, CS - 2, CS - 2); }
     }
   }
-  c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeRect(1.5, 1.5, TEX - 3, TEX - 3);
 }
 
 // unfolded nets:      [top]
@@ -100,13 +99,14 @@ function drawFace(kind, f) {
 //                     [bottom]
 const NET_POS = { top: [1, 0], left: [0, 1], front: [1, 1], right: [2, 1], back: [3, 1], bottom: [1, 2] };
 function drawNet(cv, kind) {
-  const c = cv.getContext('2d'), n = cv.width / 4;
+  const c = cv.getContext('2d'), o = 2, n = (cv.width - 2 * o) / 4;
   c.clearRect(0, 0, cv.width, cv.height);
   FACES.forEach((f, k) => {
     const [gx, gy] = NET_POS[f];
-    c.drawImage(views[kind][f].canvas, gx * n, gy * n, n, n);
+    c.drawImage(views[kind][f].canvas, o + gx * n, o + gy * n, n, n);
+    c.lineWidth = 2; c.strokeStyle = '#000'; c.strokeRect(o + gx * n, o + gy * n, n, n);   // shared edges coincide exactly
     c.font = 'italic 22px LM, serif'; c.fillStyle = '#000';
-    const lx = gx * n + (f === 'top' || f === 'bottom' ? n + 8 : 6), ly = gy * n + (f === 'top' || f === 'bottom' ? 26 : -8);
+    const lx = o + gx * n + (f === 'top' || f === 'bottom' ? n + 8 : 6), ly = o + gy * n + (f === 'top' || f === 'bottom' ? 26 : -8);
     c.fillText('F', lx, ly); c.font = '15px LM, serif'; c.fillText(String(k + 1), lx + 13, ly + 5);
   });
 }
@@ -292,7 +292,6 @@ function render() {
   const el = t0 === null ? 0 : (performance.now() - t0) / 1000;
   $('timer').textContent = `${Math.floor(el / 60)}:${String(Math.floor(el % 60)).padStart(2, '0')} / 4:00`;
   $('timer').classList.toggle('over', el > BUDGET_S);
-  $('flags').textContent = [auto ? 'auto-run' : '', follow ? 'view follows scan' : 'free view'].filter(Boolean).join(' · ');
 }
 
 // ───────────────────────── layout + input ─────────────────────────
