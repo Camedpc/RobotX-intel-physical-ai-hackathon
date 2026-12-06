@@ -1,0 +1,16 @@
+# Overrides for --mode sim: the scan runs in MuJoCo with the same controller code, the anomaly model is the
+# real one, and the two policies are timers (Studio is not contacted, the arm is not used).
+[scan]
+sim = true
+command = ["uv", "run", "--project", "{repo}/src/sim", "python", "{repo}/src/visual_servo/real_servo.py", "--sim", "--out", "{out}"]
+timeout_s = 180
+env = { MUJOCO_GL = "egl" }
+
+[studio]
+simulate = true
+
+[policy.flip]
+sim_s = 3
+
+[policy.sort]
+sim_s = 3

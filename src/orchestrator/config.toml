@@ -1,0 +1,77 @@
+# Orchestrator settings for the RobotX laptop. Paths may use {repo} (the repository root).
+# Run:  uv run run.py                (real arm + Studio)
+#       uv run run.py --mode sim     (scan in MuJoCo, real anomaly model, policies replaced by timers)
+#       uv run run.py --mode mock    (everything drawn, for the UI)
+
+[server]
+host = "127.0.0.1"
+port = 8770
+
+[operator]
+prompt = "sort anomalies in red plate"
+use_next_cube = false     # after sorting, fetch the next cube from the unsorted plate (needs [next])
+loop = false              # keep going while a next cube was fetched
+
+[decision]
+# PatchCore score, 0-1. NOT CALIBRATED: the only numbers we have are from the wrist videos of 2026-12-05
+# (good clips 0.48 and 0.56, the defective clip 0.60). Scan a few good bricks at the station, read their
+# scores in the UI and put the threshold just above them. It can also be changed live in the UI.
+threshold = 0.58
+score_max = 1.0           # right end of the gauge in the UI
+
+[arm]
+port = "/dev/ttyACM0"
+
+[scan]
+# The scan block. It must write <out>/**/scan/*.png and <out>/**/result_*.json, and release the arm at the end.
+command = ["uv", "run", "{repo}/src/visual_servo/real_servo.py", "--port", "{port}", "--headless", "--out", "{out}"]
+timeout_s = 120
+min_frames = 4
+
+[anomaly]
+device = "GPU"            # OpenVINO device; falls back to CPU if the iGPU refuses
+aggregate = "mean"        # mean | median over the frames of one scan
+heat_max = 0.8            # fixed colour scale of the heat maps, same unit as the scores
+brick_area = [0.003, 0.12]  # brick size as a fraction of the frame (the plates are bigger)
+default_model = "green"   # used for brick colours without their own model (scores are then unreliable)
+
+[anomaly.models]
+green = "{repo}/src/orchestrator/models/patchcore_green/model.xml"
+
+[studio]
+url = "http://127.0.0.1:7860"
+project_id = "6dda5632-7534-4fa5-a904-fb2a9b8b947d"        # Robot'X hackathon
+environment_id = "0c620417-97f6-4132-b307-ce37957c81a5"    # sorting_station_rgb: wrist, overhead, side
+backend = "openvino"
+device = "GPU"
+hz = 10                   # camera frames / joint states sent to the orchestrator
+load_timeout_s = 420
+
+# A rollout ends when no joint moved more than still_deg over still_s (checked after min_s), or at max_s.
+[policy.flip]
+name = "Pi0.5 flip (83 ep)"
+model_id = "58136dea-d28c-42ea-9b16-b63728602532"
+instruction = "flip side"
+hz = 30
+min_s = 8
+max_s = 25                # demos: 6.7-22.5 s, mean 13.4 s
+still_s = 1.5
+still_deg = 1.5
+
+[policy.sort]
+name = "Pi0.5 sort (134 ep)"
+model_id = "de2dcd35-0c2d-47f2-947b-99468d2fe804"
+hz = 30
+min_s = 6
+max_s = 20                # demos: 4.7-18.2 s, mean 9.7 s
+still_s = 1.5
+still_deg = 1.5
+
+# Picker (not ready yet). When it is: the grasp block, then the grasp-to-place policy.
+# [next]
+# command = ["uv", "run", "{repo}/src/approach_cube/approach_cube.py", "--port", "{port}", "--out", "{out}"]
+# timeout_s = 90
+# [policy.place]
+# name = "Pi0.5 grasp-to-place"
+# model_id = "..."
+# instruction = "..."

@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RobotX orchestrator</title>
+<style>
+:root {
+  --bg: #f3f4f1; --panel: #ffffff; --panel-2: #f7f8f5; --line: #dfe2da; --ink: #171a16; --mute: #62695f; --faint: #8d9489;
+  --accent: #0b6bcb; --good: #18794e; --good-bg: #e2f4ea; --bad: #b4281e; --bad-bg: #fbe6e3; --warn: #9a5b00; --warn-bg: #fdf0d5;
+  --run: #0b6bcb; --run-bg: #e3effb; --red-plate: #d8362b; --blue-plate: #2470d6; --shadow: 0 1px 2px rgba(20,25,15,.06);
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #101310; --panel: #181c18; --panel-2: #1e231e; --line: #2c332c; --ink: #e9ede6; --mute: #9aa396; --faint: #6f786c;
+    --accent: #5aa9f5; --good: #5fd39a; --good-bg: #12301f; --bad: #ff8a7d; --bad-bg: #3a1714; --warn: #f0b955; --warn-bg: #33270e;
+    --run: #5aa9f5; --run-bg: #12283f; --shadow: none; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button, input { font: inherit; color: inherit; }
+h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin: 0 0 10px; font-weight: 650; }
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); }
+
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 20px;
+  background: var(--panel); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
+.brand span { color: var(--mute); font-weight: 500; }
+.badge { padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  border: 1px solid var(--line); color: var(--mute); }
+.badge.real { color: var(--bad); border-color: currentColor; }
+.badge.sim, .badge.mock { color: var(--warn); border-color: currentColor; }
+.status { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
+.dot.on { background: var(--run); animation: pulse 1.2s ease-in-out infinite; }
+.dot.err { background: var(--bad); }
+@keyframes pulse { 50% { opacity: .35; } }
+.spacer { flex: 1; }
+.clock { color: var(--mute); }
+.btn { border: 1px solid var(--line); background: var(--panel-2); padding: 8px 16px; border-radius: 6px; font-weight: 650; cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--mute); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.go { background: var(--good); border-color: var(--good); color: #fff; }
+.btn.stop { background: var(--bad); border-color: var(--bad); color: #fff; }
+@media (prefers-color-scheme: dark) { .btn.go, .btn.stop { color: #0d100d; } }
+.note { width: 100%; font-size: 12px; color: var(--warn); background: var(--warn-bg); padding: 4px 10px; border-radius: 4px; }
+
+main { padding: 16px 20px 28px; display: grid; gap: 14px; max-width: 1680px; margin: 0 auto; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; box-shadow: var(--shadow); min-width: 0; }
+
+/* pipeline */
+.steps { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.step { position: relative; border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px 8px; background: var(--panel-2); min-width: 0; }
+.step .k { font-size: 10.5px; color: var(--faint); letter-spacing: .06em; text-transform: uppercase; display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+.step .k .num { text-transform: none; letter-spacing: 0; }
+.step .t { font-weight: 650; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step .d { font-size: 12px; color: var(--mute); min-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step.running { border-color: var(--run); background: var(--run-bg); }
+.step.running .k { color: var(--run); }
+.step.done { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+.step.done .k { color: var(--good); }
+.step.failed, .step.stopped { border-color: var(--bad); background: var(--bad-bg); }
+.step.failed .k, .step.stopped .k { color: var(--bad); }
+.step.skipped { opacity: .5; border-style: dashed; }
+.step .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--run); border-radius: 0 0 0 6px; transition: width .2s linear; }
+
+.cols { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(420px, 1.55fr) minmax(300px, 1fr); gap: 14px; align-items: start; }
+.stack { display: grid; gap: 14px; min-width: 0; }
+@media (max-width: 1180px) { .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cols { grid-template-columns: 1fr 1fr; } .cols > .stack:nth-child(2) { grid-column: 1 / -1; order: -1; } }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } main { padding: 12px; } }
+
+/* operator */
+.prompt { display: flex; gap: 8px; }
+.prompt input { flex: 1; min-width: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.prompt input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.route { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.route > div { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.route small { display: block; color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.plate { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+.plate i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid color-mix(in srgb, currentColor 0%, transparent); }
+.plate.red i { background: var(--red-plate); } .plate.blue i { background: var(--blue-plate); }
+.hint { font-size: 12px; color: var(--mute); margin-top: 8px; }
+.hint.warn { color: var(--warn); }
+.row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.row label { color: var(--mute); font-size: 12px; }
+.row input[type=number] { width: 84px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.row input[type=range] { flex: 1; min-width: 100px; accent-color: var(--accent); }
+.check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+
+/* live */
+.views { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.view { position: relative; background: #0c0e0c; border-radius: 6px; overflow: hidden; aspect-ratio: 4 / 3; }
+.view img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.view span { position: absolute; left: 6px; bottom: 6px; font-size: 11px; background: rgba(0,0,0,.62); color: #fff; padding: 1px 6px; border-radius: 3px; }
+.empty { color: var(--faint); font-size: 13px; padding: 18px 0; text-align: center; }
+.policy { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.policy .name { font-weight: 650; }
+.policy .instr { font-family: var(--mono); font-size: 12.5px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; margin: 6px 0; }
+.meter { height: 6px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--run); transition: width .2s linear; }
+.kv { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--mute); margin-top: 5px; }
+.kv b { color: var(--ink); font-weight: 600; }
+.joints { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 10px; margin-top: 8px; font-size: 11.5px; color: var(--mute); }
+.joints b { color: var(--ink); font-weight: 600; float: right; }
+
+/* scans */
+.scanhead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.scanhead h2 { margin: 0; }
+.scanhead .score { margin-left: auto; font-size: 20px; font-weight: 700; }
+.scanhead .score small { font-size: 11px; color: var(--mute); font-weight: 500; margin-right: 6px; text-transform: uppercase; letter-spacing: .06em; }
+.over { color: var(--bad); } .under { color: var(--good); }
+.strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 5px; }
+.fr { position: relative; border-radius: 5px; overflow: hidden; background: #0c0e0c; aspect-ratio: 1; border: 2px solid transparent; cursor: zoom-in; }
+.fr img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fr.hot { border-color: var(--bad); }
+.fr.unused { opacity: .4; }
+.fr b { position: absolute; right: 3px; bottom: 3px; font-size: 10.5px; background: rgba(0,0,0,.68); color: #fff; padding: 0 4px; border-radius: 3px; font-weight: 600; }
+.scanmeta { font-size: 12px; color: var(--mute); margin-top: 8px; display: flex; gap: 14px; flex-wrap: wrap; }
+.toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; font-size: 12px; }
+.toggle button { border: 0; background: transparent; padding: 3px 9px; cursor: pointer; color: var(--mute); }
+.toggle button.on { background: var(--panel-2); color: var(--ink); font-weight: 650; }
+
+/* gauge */
+.gauge { position: relative; height: 78px; margin: 6px 4px 0; }
+.gauge .legend { position: absolute; left: 0; right: 0; top: 58px; display: flex; gap: 18px; font-size: 12.5px; color: var(--mute); }
+.gauge .legend b { font-weight: 700; }
+.gauge .track { position: absolute; left: 0; right: 0; top: 22px; height: 10px; border-radius: 5px; overflow: hidden; display: flex; border: 1px solid var(--line); }
+.gauge .track i { display: block; height: 100%; }
+.gauge .track .ok { background: var(--good-bg); } .gauge .track .ko { background: var(--bad-bg); flex: 1; }
+.gauge .thr { position: absolute; top: 14px; width: 2px; height: 26px; background: var(--ink); transform: translateX(-1px); }
+.gauge .thr span { position: absolute; top: 27px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--mute); white-space: nowrap; }
+.gauge .mark { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; font-weight: 700; text-align: center; transition: left .3s; }
+.gauge .mark::after { content: ""; display: block; width: 12px; height: 12px; border-radius: 50%; margin: 5px auto 0; background: currentColor; border: 2px solid var(--panel); }
+
+/* verdict */
+.verdict { text-align: center; padding: 6px 0 2px; }
+.verdict .big { font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.verdict.good .big { color: var(--good); } .verdict.bad .big { color: var(--bad); } .verdict.none .big { color: var(--faint); font-weight: 600; font-size: 22px; }
+.verdict p { margin: 6px 0 0; color: var(--mute); font-size: 13px; }
+.sent { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.sent small { color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.sent .instr { font-family: var(--mono); font-size: 12.5px; margin-top: 4px; }
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.stat { border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; }
+.stat b { display: block; font-size: 20px; font-weight: 700; }
+.stat small { color: var(--mute); font-size: 11px; }
+.hist { margin-top: 10px; font-size: 12.5px; max-height: 132px; overflow: auto; }
+.hist div { display: grid; grid-template-columns: 34px 1fr 54px 52px; gap: 6px; padding: 3px 0; border-top: 1px solid var(--line); }
+.hist .good { color: var(--good); } .hist .defective { color: var(--bad); } .hist .failed, .hist .stopped { color: var(--warn); }
+.sys { font-size: 12.5px; }
+.sys div { display: grid; grid-template-columns: 82px 1fr; gap: 8px; padding: 3px 0; border-top: 1px solid var(--line); }
+.sys div:first-child { border-top: 0; }
+.sys span { color: var(--mute); } .sys b { font-weight: 500; overflow-wrap: anywhere; }
+
+.log { font-family: var(--mono); font-size: 11.5px; line-height: 1.5; max-height: 260px; overflow: auto; }
+.log div { display: grid; grid-template-columns: 62px 70px 1fr; gap: 8px; padding: 1px 0; }
+.log .tm, .log .st { color: var(--faint); }
+.log .msg { overflow-wrap: anywhere; }
+.log .error .msg { color: var(--bad); } .log .warn .msg { color: var(--warn); } .log .ok .msg { color: var(--good); } .log .script .msg { color: var(--mute); }
+.errbox { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad); border-radius: 6px; padding: 8px 12px; font-weight: 600; }
+
+dialog { border: 0; border-radius: 8px; padding: 0; background: #0c0e0c; max-width: 92vw; }
+dialog::backdrop { background: rgba(0,0,0,.7); }
+dialog img { display: block; max-width: 92vw; max-height: 86vh; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">RobotX <span>· inspection orchestrator</span></div>
+  <span class="badge" id="mode">…</span>
+  <div class="status"><span class="dot" id="dot"></span><span id="status">Connecting…</span></div>
+  <span class="clock num" id="clock"></span>
+  <div class="spacer"></div>
+  <button class="btn go" id="start">Start cycle</button>
+  <button class="btn stop" id="stop" disabled>Stop</button>
+  <div class="note" id="note" hidden></div>
+</header>
+
+<main>
+  <div id="error"></div>
+  <section class="card"><h2>Cycle <span id="cycle" class="num"></span></h2><div class="steps" id="steps"></div></section>
+
+  <div class="cols">
+    <div class="stack">
+      <section class="card">
+        <h2>Operator instruction</h2>
+        <form class="prompt" id="promptform">
+          <input id="prompt" autocomplete="off" spellcheck="false" aria-label="Sorting instruction" placeholder="sort anomalies in red plate">
+          <button class="btn" type="submit">Apply</button>
+        </form>
+        <div class="route" id="route"></div>
+        <div class="hint" id="routehint"></div>
+        <div class="row">
+          <label for="thr">Defect threshold</label>
+          <input type="range" id="thr" step="0.01" min="0">
+          <input type="number" id="thrn" step="0.01" min="0" class="num">
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="opt_next"> Fetch next cube</label>
+          <label class="check"><input type="checkbox" id="opt_loop"> Loop while cubes remain</label>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Live view</h2>
+        <div id="live"><div class="empty">No camera view yet</div></div>
+        <div id="policy"></div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card">
+        <h2>Anomaly score vs threshold</h2>
+        <div class="gauge" id="gauge"></div>
+      </section>
+      <section class="card" id="scan_a"></section>
+      <section class="card" id="scan_b"></section>
+    </div>
+
+    <div class="stack">
+      <section class="card"><h2>Verdict</h2><div id="verdict"></div></section>
+      <section class="card"><h2>Session</h2><div class="stats" id="stats"></div><div class="hist" id="hist"></div></section>
+      <section class="card"><h2>System</h2><div class="sys" id="sys"></div></section>
+    </div>
+  </div>
+
+  <section class="card"><h2>Log</h2><div class="log" id="log"></div></section>
+</main>
+<dialog id="zoom"><img alt=""></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (v, d = 2) => v == null ? "–" : Number(v).toFixed(d);
+const secs = s => s == null ? "" : s < 60 ? s.toFixed(1) + " s" : Math.floor(s / 60) + " min " + Math.round(s % 60) + " s";
+let S = null, heat = true, offset = 0;
+const cache = {};
+// re-render a block only when its slice of the state changed: keeps images from flickering
+function paint(id, key, html) { const k = JSON.stringify(key); if (cache[id] !== k) { cache[id] = k; $(id).innerHTML = html(); } }
+const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+
+const PHASE = { connecting: "Connecting to Studio", loading: "Loading the model", running: "Running" };
+function stepDetail(st) {
+  const d = st.detail || {};
+  if (st.status === "failed") return d.error || "failed";
+  if (st.status === "stopped") return "stopped";
+  if (st.id.startsWith("scan")) return st.status === "done" ? `${d.frames ?? "?"} frames` + (d.centered_err_px != null ? ` · ${fmt(d.centered_err_px, 1)} px off` : "")
+    : d.phase ? d.phase + (d.frames ? ` · ${d.frames} frames` : "") : st.hint;
+  if (st.id.startsWith("detect")) return st.status === "done" ? `score ${fmt(d.score)} · ${d.frames_used} frames` : d.frames_total ? `${d.frames_done}/${d.frames_total} frames` : st.hint;
+  if (st.id === "flip" || st.id === "sort") return st.status === "done" ? `${d.ended_by}` + (d.load_s ? ` · load ${fmt(d.load_s, 0)} s` : "") : d.phase || st.hint;
+  if (st.id === "decide") return st.status === "done" ? (d.defective ? "defective" : "good") + ` → ${d.plate}` : st.hint;
+  if (st.id === "next") return st.status === "done" ? (d.cube_ready ? "cube ready" : "plate empty") : st.status === "skipped" ? "off" : st.hint;
+  return st.hint;
+}
+
+function render() {
+  const s = S; if (!s) return;
+  const now = Date.now() / 1000 + offset;
+  $("mode").textContent = s.mode; $("mode").className = "badge " + s.mode;
+  const cur = s.stages.find(x => x.id === s.stage);
+  $("status").textContent = s.stopping ? "Stopping…" : s.running ? (cur ? `${cur.label}: ${cur.hint}` : "Running") : s.error ? "Stopped on an error" : "Idle";
+  $("dot").className = "dot" + (s.running ? " on" : s.error ? " err" : "");
+  $("start").disabled = s.running; $("stop").disabled = !s.running || s.stopping;
+  $("cycle").textContent = s.cycle ? "#" + s.cycle : "";
+  const note = s.blocks && s.blocks.note || (s.mode === "sim" ? "Sim mode: the scan runs in MuJoCo and the policies are timers. The anomaly model is the real one." : "");
+  $("note").hidden = !note; $("note").textContent = note;
+  paint("error", s.error, () => s.error ? `<div class="errbox">${esc(s.error)}</div>` : "");
+
+  // pipeline (durations tick, so this one is rebuilt every frame while running; it has no images)
+  $("steps").innerHTML = s.stages.map(st => {
+    const dur = st.started ? (st.ended || now) - st.started : null;
+    return `<div class="step ${st.status}"><div class="k"><span>${st.status}</span><span class="num">${dur != null ? secs(Math.max(0, dur)) : ""}</span></div>
+      <div class="t">${esc(st.label)}${st.id.endsWith("_b") ? " · flipped" : st.id.endsWith("_a") ? " · top" : ""}</div><div class="d" title="${esc(stepDetail(st))}">${esc(stepDetail(st))}</div></div>`;
+  }).join("");
+  const run = s.running && s.cycle_started ? now - s.cycle_started : null;
+  $("clock").textContent = run != null ? "cycle " + secs(Math.max(0, run)) : "";
+
+  // operator
+  if (document.activeElement !== $("prompt") && cache.prompt !== s.prompt) { $("prompt").value = s.prompt; cache.prompt = s.prompt; }
+  paint("route", s.routing, () => ["defective", "good"].map(k =>
+    `<div><small>${k} cube</small><span class="plate ${s.routing[k]}"><i></i>${s.routing[k]} plate</span></div>`).join(""));
+  $("routehint").textContent = s.routing.understood ? "Understood: " + s.routing.note + "." : "Instruction not understood. Using the default routing; mention a plate colour (red or blue).";
+  $("routehint").className = "hint" + (s.routing.understood ? "" : " warn");
+  for (const el of [$("thr"), $("thrn")]) { el.max = s.score_max; if (document.activeElement !== el) el.value = s.threshold; }
+  $("opt_next").checked = s.options.use_next_cube; $("opt_loop").checked = s.options.loop; $("opt_loop").disabled = !s.options.use_next_cube;
+
+  // live views: keep the <img> elements, only swap their src
+  const lv = s.live;
+  if (lv && lv.views && lv.views.length) {
+    const shape = lv.views.map(v => v.label.split(" · ")[0]).join("|");
+    if (cache.liveShape !== shape) { cache.liveShape = shape; $("live").innerHTML = `<div class="views">${lv.views.map(() => `<div class="view"><img alt=""><span></span></div>`).join("")}</div>`; }
+    $("live").querySelectorAll(".view").forEach((el, i) => {
+      const v = lv.views[i], src = "/runs/" + v.src + "?t=" + lv.t, img = el.firstChild;
+      if (img.dataset.src !== src) { img.dataset.src = src; const n = new Image(); n.onload = () => { img.src = src; }; n.src = src; }
+      el.lastChild.textContent = v.label;
+    });
+  }
+  const p = s.policy;
+  $("policy").innerHTML = !p ? "" : `<div class="policy"><div class="kv"><span class="name" style="color:var(--ink)">${esc(p.name)}${p.simulated ? " (simulated)" : ""}</span><b>${esc(PHASE[p.state] || p.state)}</b></div>
+    <div class="instr">“${esc(p.instruction)}”</div>
+    <div class="meter"><i style="width:${p.state === "running" ? Math.min(100, 100 * p.elapsed / p.limit) : 100}%;${p.state === "running" ? "" : "opacity:.35"}"></i></div>
+    <div class="kv"><span>${p.state === "running" ? "Rollout" : "Waiting"}</span><b class="num">${fmt(p.elapsed, 1)} s${p.state === "running" ? " / " + fmt(p.limit, 0) + " s limit" : ""}</b></div>
+    ${p.moved_deg != null ? `<div class="kv"><span>Largest joint move, last 1.5 s</span><b class="num">${fmt(p.moved_deg, 1)}°</b></div>` : ""}
+    ${p.joints ? `<div class="joints num">${Object.entries(p.joints).map(([k, v]) => `<span>${esc(k.replace("_", " "))}<b>${fmt(v, 0)}</b></span>`).join("")}</div>` : ""}</div>`;
+
+  // gauge
+  const sa = s.scans.a && s.scans.a.score, sb = s.scans.b && s.scans.b.score, max = s.score_max || 1;
+  const pos = v => Math.max(0, Math.min(100, 100 * v / max));
+  paint("gauge", [sa, sb, s.threshold, max], () => `<div class="track"><i class="ok" style="width:${pos(s.threshold)}%"></i><i class="ko"></i></div>
+    <div class="thr" style="left:${pos(s.threshold)}%"><span>threshold ${fmt(s.threshold)}</span></div>
+    ${[["T", sa], ["F", sb]].filter(x => x[1] != null).map(([n, v]) =>
+      `<div class="mark ${v >= s.threshold ? "over" : "under"}" style="left:${pos(v)}%">${n}</div>`).join("")}
+    <div class="legend num">${[["T · top side", sa], ["F · flipped side", sb]].map(([n, v]) =>
+      `<span class="${v == null ? "" : v >= s.threshold ? "over" : "under"}">${n} <b>${fmt(v)}</b></span>`).join("")}</div>`);
+
+  // scans
+  for (const [side, title] of [["a", "Scan · top side"], ["b", "Scan · flipped side"]]) {
+    const sc = s.scans[side];
+    paint("scan_" + side, [sc, heat, s.threshold], () => {
+      if (!sc) return `<div class="scanhead"><h2>${title}</h2></div><div class="empty">${side === "a" ? "Waiting for the first scan" : "After the flip"}</div>`;
+      const info = sc.info || {};
+      return `<div class="scanhead"><h2>${title}</h2>
+          <span class="toggle"><button class="${heat ? "on" : ""}" data-heat="1">Heat map</button><button class="${heat ? "" : "on"}" data-heat="0">Camera</button></span>
+          <span class="score num ${sc.score == null ? "" : sc.score >= s.threshold ? "over" : "under"}"><small>scan score</small>${fmt(sc.score)}</span></div>
+        <div class="strip">${sc.frames.map(f => { const src = "/runs/" + (heat && f.overlay ? f.overlay : f.frame);
+          return `<div class="fr ${f.score != null && f.used && f.score >= s.threshold ? "hot" : ""} ${f.used ? "" : "unused"}" data-zoom="${esc(src)}"><img loading="lazy" src="${esc(src)}" alt="">${f.score != null && f.used ? `<b class="num">${fmt(f.score)}</b>` : f.used ? "" : "<b>no cube</b>"}</div>`; }).join("")}</div>
+        <div class="scanmeta">${info.colour ? `<span>Brick colour: <b>${esc(info.colour)}</b></span>` : ""}${info.frames_used != null ? `<span>${info.frames_used}/${info.frames_total} frames used</span>` : `<span>${sc.frames.length} frames</span>`}
+          ${info.aggregation ? `<span>Scan score: ${esc(info.aggregation)}</span>` : ""}${info.ms_per_frame ? `<span>${fmt(info.ms_per_frame, 0)} ms/frame on ${esc(info.device)}</span>` : ""}</div>
+        ${info.warning ? `<div class="hint warn">${esc(info.warning)}</div>` : ""}`;
+    });
+  }
+
+  // verdict
+  const v = s.verdict;
+  paint("verdict", [v, s.plate, s.instruction, s.running], () => !v
+    ? `<div class="verdict none"><div class="big">${s.running ? "Inspecting…" : "No cube inspected yet"}</div><p>Both sides are scanned before deciding.</p></div>`
+    : `<div class="verdict ${v.defective ? "bad" : "good"}"><div class="big">${v.defective ? "DEFECTIVE" : "GOOD"}</div><p>${esc(v.reason)}</p>
+        <p><span class="plate ${s.plate}"><i></i>goes to the ${s.plate} plate</span></p></div>
+       <div class="sent"><small>Instruction sent to Pi0.5 sort</small><div class="instr">“${esc(s.instruction)}”</div></div>`);
+
+  // session
+  const t = s.stats, mean = t.cycle_s.length ? t.cycle_s.reduce((a, b) => a + b, 0) / t.cycle_s.length : null;
+  paint("stats", [t.good, t.defective, t.failed, mean], () => [["Good", t.good], ["Defective", t.defective], ["Not finished", t.failed], ["Mean cycle", mean == null ? "–" : secs(mean)]]
+    .map(([k, n]) => `<div class="stat"><b class="num">${n}</b><small>${k}</small></div>`).join(""));
+  paint("hist", t.history, () => t.history.slice().reverse().map(h =>
+    `<div><span class="num">#${h.cycle}</span><span class="${h.outcome}">${h.outcome}${h.plate && h.outcome !== "failed" && h.outcome !== "stopped" ? " → " + h.plate : ""}</span><span class="num">${fmt(h.score)}</span><span class="num">${secs(h.seconds)}</span></div>`).join(""));
+  const names = { arm: "Arm", scan: "Scan", detector: "Detector", policies: "Policies", flip_model: "Flip", sort_model: "Sort" };
+  paint("sys", s.blocks, () => Object.entries(names).filter(([k]) => s.blocks[k]).map(([k, n]) => `<div><span>${n}</span><b>${esc(s.blocks[k])}</b></div>`).join(""));
+
+  // log
+  paint("log", [s.log.length, s.log.length && s.log[s.log.length - 1].t], () => s.log.map(l =>
+    `<div class="${l.level}"><span class="tm">${new Date(l.t * 1000).toLocaleTimeString([], { hour12: false })}</span><span class="st">${esc(l.stage || "")}</span><span class="msg">${esc(l.msg)}</span></div>`).join(""));
+  const lg = $("log"); if (cache.logLen !== s.log.length) { cache.logLen = s.log.length; lg.scrollTop = lg.scrollHeight; }
+}
+
+function connect() {
+  const es = new EventSource("/api/events");
+  es.onmessage = e => { S = JSON.parse(e.data); render(); };
+  es.onerror = () => { $("status").textContent = "Orchestrator not reachable, retrying…"; $("dot").className = "dot err"; };
+}
+setInterval(() => { if (S && S.running) render(); }, 250);
+
+$("start").onclick = () => post("/api/start");
+$("stop").onclick = () => post("/api/stop");
+$("promptform").onsubmit = e => { e.preventDefault(); cache.prompt = null; post("/api/prompt", { prompt: $("prompt").value }); $("prompt").blur(); };
+const setThr = el => { const v = parseFloat(el.value); if (!isNaN(v)) post("/api/threshold", { threshold: v }); };
+$("thr").oninput = () => { $("thrn").value = $("thr").value; }; $("thr").onchange = () => setThr($("thr")); $("thrn").onchange = () => setThr($("thrn"));
+$("opt_next").onchange = () => post("/api/options", { use_next_cube: $("opt_next").checked, loop: $("opt_next").checked && $("opt_loop").checked });
+$("opt_loop").onchange = () => post("/api/options", { loop: $("opt_loop").checked });
+document.addEventListener("click", e => {
+  const h = e.target.closest("[data-heat]"); if (h) { heat = h.dataset.heat === "1"; render(); return; }
+  const z = e.target.closest("[data-zoom]"); if (z) { $("zoom").firstChild.src = z.dataset.zoom; $("zoom").showModal(); return; }
+  if (e.target.closest("dialog")) $("zoom").close();
+});
+connect();
+</script>
+</body>
+</html>
