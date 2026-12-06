@@ -137,17 +137,16 @@ function showMark(m) {
 /** The brick's three axes as the camera sees them, coloured as in Blender; clicking it drops the rotation added by dragging. */
 const AXIS_COL = { x: '#f0364f', y: '#7fc41a', z: '#2f83ee' };
 function drawGizmo(cv, R) {
-  const c = cv.getContext('2d'), S = cv.width, L = S * 0.34, hd = S * 0.1;
-  c.clearRect(0, 0, S, S); c.lineCap = 'round'; c.lineJoin = 'round'; c.font = `bold ${S * 0.15}px LM, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const c = cv.getContext('2d'), S = cv.width, L = S * 0.36;
+  c.clearRect(0, 0, S, S); c.lineCap = 'round'; c.lineJoin = 'round'; c.font = `${S * 0.11}px LM, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
   const axes = ['x', 'y', 'z'].map((n, i) => ({ n, v: [R[i], R[3 + i], R[6 + i]] })).sort((a, b) => b.v[2] - a.v[2]);   // far ones first
-  for (const { n, v } of axes) {
+  for (const { n, v } of axes) {       // thin line, slender filled head; paler when it points away
     const len = Math.hypot(v[0], v[1]), ux = len > 1e-6 ? v[0] / len : 0, uy = len > 1e-6 ? v[1] / len : 0;
-    const x = S / 2 + v[0] * L, y = S / 2 + v[1] * L, h = Math.min(hd, len * L);          // the head shrinks when the axis points at the camera
-    c.globalAlpha = v[2] > 0 ? 0.45 : 1; c.strokeStyle = c.fillStyle = AXIS_COL[n]; c.lineWidth = S * 0.035;
-    c.beginPath(); c.moveTo(S / 2, S / 2); c.lineTo(x - ux * h * 0.6, y - uy * h * 0.6); c.stroke();
-    c.beginPath(); c.moveTo(x, y); c.lineTo(x - ux * h - uy * h * 0.45, y - uy * h + ux * h * 0.45); c.lineTo(x - ux * h + uy * h * 0.45, y - uy * h - ux * h * 0.45); c.closePath(); c.fill();
-    if (len < 0.15) { c.beginPath(); c.arc(x, y, S * 0.045, 0, 6.2832); c.fill(); }
-    c.fillText(n.toUpperCase(), S / 2 + v[0] * (L + S * 0.1) + (len < 0.15 ? S * 0.1 : 0), S / 2 + v[1] * (L + S * 0.1));
+    const x = S / 2 + v[0] * L, y = S / 2 + v[1] * L, h = Math.min(S * 0.11, len * L), w = h * 0.22;
+    c.globalAlpha = v[2] > 0 ? 0.4 : 1; c.strokeStyle = c.fillStyle = AXIS_COL[n]; c.lineWidth = S * 0.012;
+    c.beginPath(); c.moveTo(S / 2, S / 2); c.lineTo(x - ux * h, y - uy * h); c.stroke();
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x - ux * h - uy * w, y - uy * h + ux * w); c.lineTo(x - ux * h + uy * w, y - uy * h - ux * w); c.closePath(); c.fill();
+    c.fillText(n, S / 2 + v[0] * (L + S * 0.08), S / 2 + v[1] * (L + S * 0.08));
   }
   c.globalAlpha = 1;
 }

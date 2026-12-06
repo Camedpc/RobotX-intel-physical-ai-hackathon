@@ -21,7 +21,7 @@ screen's aspect ratio, so it fills an ultrawide display.
 - **Figure 1** — two bricks drawn from the tracked camera pose: (a) the camera's colours mapped on the faces,
   (b) the anomaly heat over the photo in dim grey, orange to pale yellow as it rises (the rendering of the brick
   test bench, `inspect_app.html`). Hatched = not seen yet, darker = seen but no value yet.
-  Dragging adds a rotation; clicking the three axes in the corner removes it.
+  Dragging adds a rotation; clicking the three axes (bottom left of the first brick) removes it.
   The line under it gives the current step, coverage and the decision.
 - **Figure 2** — the same two maps unfolded, so all six faces are visible at once.
 
