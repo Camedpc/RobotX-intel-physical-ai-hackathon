@@ -54,6 +54,15 @@ ul { margin: 0; padding-left: 1.1em; }
 .card .d { font-size: 22px; line-height: 1.35; margin-top: 8px; color: #222; }
 .tag { display: inline-block; font-size: 15px; font-variant: small-caps; letter-spacing: .08em; padding: 1px 8px; border: 1px solid currentColor; margin-left: 8px; vertical-align: middle; }
 
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.stat { border: 1.5px solid var(--ink); padding: 20px 22px; }
+.stat.intel { border-color: var(--intel); border-width: 2.5px; }
+.stat .v { font-size: 54px; font-weight: bold; line-height: 1.05; }
+.stat.intel .v { color: var(--intel); }
+.stat .v small { font-size: 26px; font-weight: normal; margin-left: 4px; }
+.stat .l { font-size: 21px; line-height: 1.3; margin-top: 8px; }
+.stat .s { font-size: 16px; color: var(--faint); margin-top: 6px; font-style: italic; }
+.note { font-size: 18px; color: var(--faint); margin-top: 26px; }
 .go { margin-top: 50px; display: inline-block; padding: 22px 54px; font: inherit; font-size: 36px; color: #fff; background: #000; text-decoration: none; }
 .go:hover { background: var(--x); }
 
@@ -128,7 +137,22 @@ body.first { background: #050807; }
     </div>
   </section>
 
-  <!-- 6. Live demo -->
+  <!-- 6. Benchmarks (numbers from the repo docs) -->
+  <section class="slide">
+    <div class="rule"><h2>Benchmarks</h2><small>measured · blue = on the Intel Core Ultra laptop</small></div>
+    <div class="stats">
+      <div class="stat intel"><div class="v">17<small>ms</small></div><div class="l">PatchCore anomaly check per frame, OpenVINO on the Arc iGPU</div></div>
+      <div class="stat intel"><div class="v">29<small>fps</small></div><div class="l">per RealSense camera, colour + depth, 5 streams into Physical AI Studio</div></div>
+      <div class="stat intel"><div class="v">30<small>Hz</small></div><div class="l">teleoperation loop, ~3 ms of work in a 33 ms cycle</div></div>
+      <div class="stat intel"><div class="v">1.3<small>s/step</small></div><div class="l">ACT training locally on the Arc B390 iGPU (batch 16)</div></div>
+      <div class="stat"><div class="v">0.93</div><div class="l">anomaly AUROC on real defects (0.80 per frame → 0.89 → 0.93 with 2–3 s averaging)</div></div>
+      <div class="stat"><div class="v">−37<small>%</small></div><div class="l">PatchCore latency with OpenVINO INT8 vs FP32 on CPU (104 → 65 ms)</div><div class="s">dev PC baseline</div></div>
+      <div class="stat"><div class="v">35–55<small>ms</small></div><div class="l">brick tracker update (from ~96 ms); per-frame follow 1–2 ms</div></div>
+      <div class="stat"><div class="v">134</div><div class="l">sort episodes (39k frames) + 83 flip episodes (33k) for π<sub>0.5</sub> fine-tuning</div></div>
+    </div>
+  </section>
+
+  <!-- 7. Live demo -->
   <section class="slide" style="align-items:center; justify-content:center; text-align:center">
     <h1>Live demo</h1>
     <p>Scan → detect → flip → re-scan → decide → sort</p>
