@@ -17,14 +17,12 @@ screen's aspect ratio, so it fills an ultrawide display.
 ## What is on screen
 
 - **Instructions** — the two sentences (`ℓ_defect`, `ℓ_clean`), editable, saved in the
-  browser. The one picked by the decision is sent to the policy; if it contains
-  "left" or "right" the workcell figure sends the cube to that bin.
+  browser. The one picked by the decision is highlighted and sent to the policy.
 - **Figure 1** — two cubes rotated together by dragging: (a) camera texture mapped on
   the faces, (b) anomaly map (halftone dots, area ∝ score; boxed when ≥ τ).
   Hatched = not seen yet, grey = seen but inference still pending.
+  The line under it gives the current step, coverage and the decision.
 - **Figure 2** — the same two maps unfolded, so all six faces are visible at once.
-- **Table 1 / Decision** — per-face coverage and scores, `s* = max A` against `τ`.
-- **Figure 3** — workcell top view with the two bins.
 
 ## Keys
 

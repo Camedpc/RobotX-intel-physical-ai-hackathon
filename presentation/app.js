@@ -112,49 +112,18 @@ function drawNet(cv, kind) {
 }
 
 // ───────────────────────── statistics + decision ─────────────────────────
-const rows = {};
-function buildTable() {
-  const tb = document.querySelector('#stats tbody');
-  FACES.forEach((f, k) => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td><i>F</i><sub>${k + 1}</sub> <span style="color:#666;font-size:.85em">${f}</span></td><td>—</td><td>—</td><td>—</td>`;
-    tb.appendChild(tr); rows[f] = tr;
-  });
-  $('tau').textContent = TAU.toFixed(2);
-}
-let stats = { max: NaN, argmax: null, coverage: 0 };
+let stats = { max: NaN, coverage: 0 };
 function updateStats() {
-  let totSeen = 0, totN = 0, totSum = 0, gMax = NaN, arg = null;
-  for (const f of FACES) {
-    let n = 0, sum = 0, mx = NaN, sn = 0;
-    for (let i = 0; i < G * G; i++) {
-      sn += seen[f][i];
-      const s = score[f][i];
-      if (!Number.isNaN(s)) { n++; sum += s; if (!(mx >= s)) mx = s; }
-    }
-    const td = rows[f].children;
-    td[1].textContent = (100 * sn / (G * G)).toFixed(0) + ' %';
-    td[2].textContent = n ? (sum / n).toFixed(2) : '—';
-    td[3].textContent = n ? mx.toFixed(2) : '—';
-    totSeen += sn; totN += n; totSum += sum;
-    if (n && !(gMax >= mx)) { gMax = mx; arg = f; }
+  let totSeen = 0, gMax = NaN;
+  for (const f of FACES) for (let i = 0; i < G * G; i++) {
+    totSeen += seen[f][i];
+    const s = score[f][i];
+    if (!Number.isNaN(s) && !(gMax >= s)) gMax = s;
   }
-  stats = { max: gMax, argmax: arg, coverage: totSeen / (6 * G * G) };
-  $('totCov').textContent = (100 * stats.coverage).toFixed(1) + ' %';
-  $('totMean').textContent = totN ? (totSum / totN).toFixed(2) : '—';
-  $('totMax').textContent = totN ? gMax.toFixed(2) : '—';
-  $('sStar').textContent = totN ? gMax.toFixed(2) : '—';
-  $('cmp').textContent = totN ? (gMax >= TAU ? '≥' : '<') : '';
+  stats = { max: gMax, coverage: totSeen / (6 * G * G) };
 }
 const verdict = () => (stats.max >= TAU ? 'defect' : 'clean');
 const instruction = (v) => $(v === 'defect' ? 'instrDefect' : 'instrClean').value.trim();
-/** The sentence decides the bin: look for left/right in it, else defect→left, clean→right. */
-function binFor(v) {
-  const t = instruction(v).toLowerCase();
-  const l = /\b(left|gauche)\b/.test(t), r = /\b(right|droite)\b/.test(t);
-  if (l !== r) return l ? 'left' : 'right';
-  return v === 'defect' ? 'left' : 'right';
-}
 
 // ───────────────────────── simulator (stand-in for the real pipeline) ─────────────────────────
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -291,7 +260,7 @@ function render() {
   // cube pose: flipped about the left–right axis during stage 2, stays flipped afterwards
   const fp = stage > 2 ? 1 : stage === 2 ? ease(prog) : 0;
   const lift = stage === 2 ? Math.sin(Math.PI * prog) * S * 0.45 : 0;
-  const theta = -45 + 360 * prog, R = S * 1.05, camY = -S * 0.8;
+  const theta = -45 + 360 * prog, R = S * 0.95, camY = -S * 0.65;
   const bill = `rotateY(${-yaw}deg) rotateX(${-pitch}deg)`;
   for (const w of worlds) {
     w.el.style.transform = `rotateX(${pitch}deg) rotateY(${yaw}deg)`;
@@ -303,42 +272,11 @@ function render() {
       : `translateY(${camY}px) rotateY(${theta}deg) translateZ(${R}px) rotateY(${-theta}deg) ${bill}`;
   }
 
-  // algorithm listing
-  document.querySelectorAll('#algo li').forEach((li) => {
-    const k = +li.dataset.stage;
-    li.classList.toggle('active', k === stage && (running || stage === 0 || stage === STAGES.length - 1));
-    li.classList.toggle('done', k < stage || (k === stage && !running));
-  });
-
-  // decision
+  // decision: the chosen instruction is highlighted
   const decided = stage > 4 || (stage === 4 && !running);
   const v = verdict();
-  const vEl = $('verdict');
-  vEl.className = 'verdict' + (decided ? ' ' + v : '');
-  vEl.textContent = decided ? v : stage === 4 ? 'evaluating' : 'pending';
-  $('chosen').textContent = decided ? `“${instruction(v)}”` : '—';
   $('instrDefect').parentElement.classList.toggle('picked', decided && v === 'defect');
   $('instrClean').parentElement.classList.toggle('picked', decided && v === 'clean');
-  FACES.forEach((f, k) => {
-    rows[f].classList.toggle('eval', stage === 4 && running && Math.floor(prog * 6) === k);
-    rows[f].classList.toggle('argmax', decided && v === 'defect' && stats.argmax === f);
-  });
-
-  // workcell
-  const side = binFor(v), pp = stage === 5 ? ease(prog) : 0;
-  const tx = side === 'left' ? 75 : 325;
-  const cx = 200 + (tx - 200) * pp, cy = 65 - Math.sin(Math.PI * pp) * 22;
-  const bx = 200, by = 172, L = 105;
-  const d = Math.min(Math.hypot(cx - bx, cy - by), 2 * L - 1), a = Math.atan2(cy - by, cx - bx);
-  const phi = Math.acos(d / (2 * L)) * (cx < bx ? 1 : -1);
-  const ex = bx + L * Math.cos(a + phi), ey = by + L * Math.sin(a + phi);
-  $('arm').setAttribute('points', `${bx},${by} ${ex},${ey} ${cx},${cy}`);
-  $('elbow').setAttribute('cx', ex); $('elbow').setAttribute('cy', ey);
-  const cc = $('cellCube');
-  cc.setAttribute('x', cx - 9); cc.setAttribute('y', cy - 9);
-  cc.classList.toggle('defect', decided && v === 'defect');
-  $('binL').classList.toggle('target', decided && side === 'left');
-  $('binR').classList.toggle('target', decided && side === 'right');
 
   // status line + timer
   const pct = (100 * stats.coverage).toFixed(1);
@@ -347,7 +285,7 @@ function render() {
     `scan 1/2 · camera azimuth ${String(Math.round(theta + 45)).padStart(3)}° · coverage ${pct} %`,
     `π0.5 ← “${FLIP_INSTRUCTION}”`,
     `scan 2/2 · hidden face only · coverage ${pct} %`,
-    `decision · s* = ${Number.isNaN(stats.max) ? '—' : stats.max.toFixed(2)} vs τ = ${TAU.toFixed(2)}`,
+    `decision · s* = max A = ${Number.isNaN(stats.max) ? '—' : stats.max.toFixed(2)} ${stats.max >= TAU ? '≥' : '<'} τ = ${TAU.toFixed(2)}${decided ? ' → ' + v : ''}`,
     `π0.5 ← “${instruction(v)}”`,
   ][stage];
   $('status').textContent = `step ${stage}/${STAGES.length - 1} · ${msg}${running ? '' : stage ? ' · done' : ''}`;
@@ -363,7 +301,7 @@ function layout() {
   const k = Math.min(innerHeight / H, innerWidth / W);
   const st = $('stage');
   st.style.width = W + 'px'; st.style.transform = `scale(${k})`;
-  S = clamp($('cubes').clientWidth / 2 / 1.85, 150, 212);
+  S = clamp(Math.min($('cubes').clientWidth / 2 / 1.85, document.querySelector('.scene').clientHeight / 2.1), 150, 340);
   st.style.setProperty('--s', S + 'px');
 }
 
@@ -401,7 +339,6 @@ function bind() {
 // ───────────────────────── boot ─────────────────────────
 buildWorld($('worldTex'), 'tex');
 buildWorld($('worldAno'), 'ano');
-buildTable();
 resetMaps();
 buildSample(sample);
 bind();
