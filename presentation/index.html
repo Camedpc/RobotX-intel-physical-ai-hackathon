@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RobotX — Closed-loop cube inspection</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+
+  <header>
+    <div class="head-side">
+      <div>Intel Physical AI Challenge</div>
+      <div>ERH 2026, Zurich</div>
+    </div>
+    <div class="head-title">
+      <h1>See it. Detect it. Act on it.</h1>
+      <div class="subtitle">Full-surface anomaly inspection and language-conditioned sorting of a cube on an SO-101 arm</div>
+      <div class="authors">Team RobotX &nbsp;·&nbsp; Anomalib &nbsp;·&nbsp; <span class="pi">π<sub>0.5</sub></span> &nbsp;·&nbsp; OpenVINO on Intel Core Ultra</div>
+    </div>
+    <div class="head-side right">
+      <div id="timer">0:00 / 4:00</div>
+      <div id="source">data: simulation · sample <span id="sampleName">1</span></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ───────────── left column ───────────── -->
+    <section class="col" id="colLeft">
+      <h2><span class="num">1</span>Instructions</h2>
+      <label class="instr">
+        <span class="sym"><i>ℓ</i><sub>defect</sub></span>
+        <textarea id="instrDefect" rows="2" spellcheck="false"></textarea>
+      </label>
+      <label class="instr">
+        <span class="sym"><i>ℓ</i><sub>clean</sub></span>
+        <textarea id="instrClean" rows="2" spellcheck="false"></textarea>
+      </label>
+
+      <h2><span class="num">2</span>Procedure</h2>
+      <div class="algo">
+        <div class="algo-title"><b>Algorithm 1</b> Inspect-and-sort</div>
+        <ol id="algo">
+          <li data-stage="0"><i>T</i> ← ∅, <i>A</i> ← ∅ <span class="cmt">▷ cube on pad</span></li>
+          <li data-stage="1"><b>scan</b> visible faces <i>F</i><sub>1</sub>…<i>F</i><sub>5</sub> <span class="cmt">▷ orbit, Anomalib on GPU</span></li>
+          <li data-stage="2"><b>flip</b> cube <span class="cmt">▷ π<sub>0.5</sub> policy</span></li>
+          <li data-stage="3"><b>scan</b> hidden face <i>F</i><sub>6</sub> <span class="cmt">▷ no rotation</span></li>
+          <li data-stage="4"><i>s</i>* ← max <i>A</i>; <b>if</b> <i>s</i>* ≥ <i>τ</i> <b>then</b> <i>ℓ</i> ← <i>ℓ</i><sub>defect</sub> <b>else</b> <i>ℓ</i> ← <i>ℓ</i><sub>clean</sub></li>
+          <li data-stage="5"><b>place</b> cube <span class="cmt">▷ π<sub>0.5</sub>(<i>ℓ</i>)</span></li>
+        </ol>
+      </div>
+
+      <div class="legend">
+        <div><span class="sw sw-hatch"></span>unobserved</div>
+        <div><span class="sw sw-pending"></span>observed, inference pending</div>
+        <div><span class="sw sw-dot"></span>anomaly score (dot area ∝ <i>A</i>)</div>
+        <div><span class="sw sw-box"></span><i>A</i> ≥ <i>τ</i></div>
+      </div>
+    </section>
+
+    <!-- ───────────── centre column ───────────── -->
+    <section class="col" id="colCentre">
+      <div class="cubes" id="cubes">
+        <figure>
+          <div class="scene"><div class="world" id="worldTex"></div></div>
+          <figcaption>(a) Texture map <i>T</i></figcaption>
+        </figure>
+        <figure>
+          <div class="scene"><div class="world" id="worldAno"></div></div>
+          <figcaption>(b) Anomaly map <i>A</i></figcaption>
+        </figure>
+      </div>
+      <div class="caption"><b>Figure 1.</b> Surface maps of the inspected cube, updated online. Drag to rotate both views. <span id="status"></span></div>
+
+      <div class="nets">
+        <canvas id="netTex" width="512" height="384"></canvas>
+        <canvas id="netAno" width="512" height="384"></canvas>
+      </div>
+      <div class="caption"><b>Figure 2.</b> Unfolded maps: <i>T</i> (left) and <i>A</i> (right). Face <i>F</i><sub>6</sub> rests on the pad during the first scan.</div>
+    </section>
+
+    <!-- ───────────── right column ───────────── -->
+    <section class="col" id="colRight">
+      <div class="caption top"><b>Table 1.</b> Per-face statistics.</div>
+      <table id="stats">
+        <thead><tr><th>Face</th><th>Coverage</th><th>mean <i>A</i></th><th>max <i>A</i></th></tr></thead>
+        <tbody></tbody>
+        <tfoot><tr><td>∂<i>C</i></td><td id="totCov">—</td><td id="totMean">—</td><td id="totMax">—</td></tr></tfoot>
+      </table>
+
+      <h2><span class="num">3</span>Decision</h2>
+      <div class="decision">
+        <div class="eq"><i>s</i>* = max<sub><i>x</i> ∈ ∂<i>C</i></sub> <i>A</i>(<i>x</i>) = <span id="sStar">—</span> <span id="cmp"></span> <i>τ</i> = <span id="tau"></span></div>
+        <div class="verdict" id="verdict">pending</div>
+        <div class="chosen"><i>ℓ</i> = <span id="chosen">—</span></div>
+      </div>
+
+      <svg id="cell" viewBox="0 0 400 190" xmlns="http://www.w3.org/2000/svg">
+        <rect id="binL" class="bin" x="30" y="30" width="90" height="70"/>
+        <rect id="binR" class="bin" x="280" y="30" width="90" height="70"/>
+        <text x="75" y="22" class="lbl">left bin</text>
+        <text x="325" y="22" class="lbl">right bin</text>
+        <rect class="pad" x="178" y="43" width="44" height="44"/>
+        <text x="200" y="35" class="lbl">pad</text>
+        <polyline id="arm" class="arm" points=""/>
+        <circle class="base" cx="200" cy="172" r="11"/>
+        <circle id="elbow" class="joint" r="3.5"/>
+        <rect id="cellCube" class="cellcube" width="18" height="18"/>
+        <text x="228" y="177" class="lbl start">SO-101</text>
+      </svg>
+      <div class="caption"><b>Figure 3.</b> Workcell, top view.</div>
+    </section>
+  </main>
+
+  <footer>
+    <span><kbd>Space</kbd>/<kbd>→</kbd> next step &nbsp; <kbd>←</kbd> back &nbsp; <kbd>R</kbd> reset &nbsp; <kbd>A</kbd> auto-run &nbsp; <kbd>V</kbd> view follows scan &nbsp; <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> sample &nbsp; <kbd>F</kbd> fullscreen</span>
+    <span id="flags"></span>
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
