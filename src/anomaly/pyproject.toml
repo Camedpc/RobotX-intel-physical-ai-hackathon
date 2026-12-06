@@ -1,0 +1,53 @@
+[project]
+name = "robotx-anomaly"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Pinned to the version named in the hackathon readiness deck.
+    "anomalib[openvino]==2.7.0",
+    "opencv-python>=4.10",
+]
+
+# Pick the PyTorch build for the machine (exactly one):
+#   uv sync --extra xpu     Intel Core Ultra laptop (Arc iGPU)
+#   uv sync --extra cu130   NVIDIA GPU (CUDA 13)
+#   uv sync --extra cpu     anything else
+[project.optional-dependencies]
+xpu = ["torch>=2.10.0", "torchvision>=0.25.0", "triton-xpu"]
+cu130 = ["torch>=2.10.0", "torchvision>=0.25.0"]
+cpu = ["torch>=2.10.0", "torchvision>=0.25.0"]
+
+[tool.uv]
+package = false
+conflicts = [[{ extra = "xpu" }, { extra = "cu130" }, { extra = "cpu" }]]
+# Both the Intel laptop and the dev PC run Linux; skip resolving for other platforms.
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-xpu", extra = "xpu" },
+    { index = "pytorch-cu130", extra = "cu130" },
+    { index = "pytorch-cpu", extra = "cpu" },
+]
+torchvision = [
+    { index = "pytorch-xpu", extra = "xpu" },
+    { index = "pytorch-cu130", extra = "cu130" },
+    { index = "pytorch-cpu", extra = "cpu" },
+]
+# torch's XPU build needs its Triton compiler from the same index.
+triton-xpu = { index = "pytorch-xpu", extra = "xpu" }
+
+[[tool.uv.index]]
+name = "pytorch-xpu"
+url = "https://download.pytorch.org/whl/xpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

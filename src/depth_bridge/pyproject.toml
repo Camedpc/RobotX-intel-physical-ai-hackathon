@@ -1,0 +1,12 @@
+[project]
+name = "robotx-depth-bridge"
+version = "0.1.0"
+description = "Publish RealSense D415 depth as colourised virtual USB cameras (v4l2loopback) for Physical AI Studio"
+requires-python = ">=3.12"
+dependencies = [
+    "linuxpy>=0.20",
+    "numpy>=2",
+    "opencv-python-headless>=4.10",
+    "pyrealsense2>=2.59.2.11152",
+    "pyyaml>=6.0.4",
+]

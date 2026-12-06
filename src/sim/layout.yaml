@@ -1,0 +1,62 @@
+# Layout of the real table, in metres. Origin = SO-101 base, +x = straight out from the robot,
+# +y = robot's left, z = up from the table top. Measure your table with a tape and edit these;
+# then run `uv run make_scene.py` (run_sim.py does it for you).
+
+table:
+  rgba: [0.86, 0.86, 0.85, 1]   # light grey desk
+
+plates:                          # static; ~19 cm diameter, 1.8 cm rim
+  - {name: plate_blue,   pos: [0.262, 0.184], rgba: [0.20, 0.62, 0.90, 1]}
+  - {name: plate_orange, pos: [0.320, 0.000], rgba: [0.98, 0.50, 0.12, 1]}
+  - {name: plate_purple, pos: [0.262, -0.184], rgba: [0.72, 0.62, 0.92, 1]}
+
+plate_radius: 0.095
+plate_rim_height: 0.018
+
+# Task flow: PICK one brick from the source plate → drop it on the inspection spot → ROTATE/INSPECT
+# there → PLACE it on the good or defective plate.
+source_plate: plate_orange       # holds the bricks waiting for inspection
+good_plate: plate_blue
+defective_plate: plate_purple
+inspection_spot: [0.16, 0.0]     # where PICK drops the brick and ROTATE works (between robot and source plate)
+
+# Scene "lego_table" (PICK): a random number of bricks dropped on the source plate, random spot,
+# random face up, random yaw; the other bricks are parked off the table.
+# Scene "lego_table_rotate" (ROTATE): one brick on the inspection spot, the rest on the source plate.
+spawn:
+  count: [1, 5]                  # bricks on the source plate (min, max)
+  edge_margin: 0.03              # keep brick centres this far inside the plate rim
+  min_separation: 0.04
+  spot_jitter: 0.015             # rotate scene: random offset around the inspection spot
+  random_face_up: true           # false = always studs up
+
+# Duplo 2x2 bricks. defect: none | missing_stud | chipped_corner | scratch | crack | stain
+bricks:
+  - {name: brick_blue,   rgba: [0.05, 0.35, 0.85, 1], defect: none}
+  - {name: brick_red,    rgba: [0.85, 0.08, 0.08, 1], defect: missing_stud}
+  - {name: brick_green,  rgba: [0.10, 0.60, 0.20, 1], defect: none}
+  - {name: brick_blue2,  rgba: [0.05, 0.35, 0.85, 1], defect: chipped_corner}
+  - {name: brick_red2,   rgba: [0.85, 0.08, 0.08, 1], defect: none}
+
+cameras:
+  # Names should match the real cameras in Studio, so sim and real datasets line up.
+  # Studio project names: overhead = D415 310423023489, side = D415 344223023468 (640x480@30).
+  overhead:                      # D415 on the tall tripod, now IN FRONT of the robot looking back at it
+    pos: [0.80, -0.20, 0.50]     # (name kept so it matches Studio's camera and recorded datasets)
+    look_at: [0.20, 0.0, 0.06]
+    fovy: 42                     # D415 colour stream vertical FOV
+    depth:                       # also stream "overhead_depth", aligned to the colour image
+      near: 0.45                 # metres mapped to the colour range; src/depth_bridge reads these too.
+      far: 1.05                  #   FROZEN: real datasets were recorded with them; changing them breaks those
+      noise_std: 0.002           # D415-like noise at 1 m (grows with distance squared)
+      edge_jump: 0.01            # depth steps bigger than this become holes, like stereo
+  side:                          # D415 on the mini tripod, at the robot's left (+y) beside the blue plate
+    pos: [0.36, 0.56, 0.22]
+    look_at: [0.20, -0.02, 0.03]
+    fovy: 42
+    depth:                       # also stream "side_depth", aligned to the colour image
+      near: 0.20                 # FROZEN like overhead's (D415 can't measure closer than ~0.3 m anyway)
+      far: 0.90                  # beyond this (the room behind the table) shows as black
+      noise_std: 0.002
+      edge_jump: 0.01
+  # "wrist" comes from the SO-101 model itself.

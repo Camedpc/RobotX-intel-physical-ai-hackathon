@@ -50,3 +50,30 @@ node_modules/
 # the hand-guard model (OpenVINO IR, 6 MB) is intentionally tracked
 !perception/models/hand_yolov8n_ft2.xml
 !perception/models/hand_yolov8n_ft2.bin
+
+# Anomalib / OpenVINO outputs
+exports/
+openvino_cache/
+*.log
+
+# MuJoCo scene generated from src/sim/layout.yaml
+src/sim/scenes/
+
+# Station-specific arm ports
+setup/arms.env
+
+# Depth bridge snapshots (bridge.py --preview)
+src/depth_bridge/preview/
+
+# Camera calibration photos (the wrist intrinsics photos are kept in git, ~40 MB, to re-run the calibration)
+src/camera_calib/**/images/
+!src/camera_calib/wrist/images/
+
+# Visual-servo simulation outputs (videos, logs, frames)
+src/visual_servo/sim_out/
+src/visual_servo/real_out/
+
+# Orchestrator: run folders (scan frames, heat maps, logs); the small anomaly model is tracked
+src/orchestrator/runs/
+!src/orchestrator/models/**/*.xml
+!src/orchestrator/models/**/*.bin
