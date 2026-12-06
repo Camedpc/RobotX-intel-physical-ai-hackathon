@@ -23,7 +23,7 @@ angle (including low and sideways views).
 | --- | --- |
 | **[docs/USAGE.md](docs/USAGE.md)** | install, start the app, first-time setup, controls, feeding the VLA, recording and analysing runs, using the library, troubleshooting |
 | **[docs/ALGORITHM.md](docs/ALGORITHM.md)** | how it works: detection, calibration, identity tracking, the per-frame follower, the masked feed, what guards against what, settings, measured results, limits |
-| **[docs/SAFETY.md](docs/SAFETY.md)** | the hand guard: stop the arm when a hand enters the workspace (cheap, background) |
+| **[docs/SAFETY.md](docs/SAFETY.md)** | the hand guard: stop the arm when a hand enters the workspace (YOLO hand model on OpenVINO, NPU/GPU/CPU) |
 | [NOTES-footage-2026-12-05.md](NOTES-footage-2026-12-05.md) | the first footage analysis that started this work (historical) |
 
 ## Quick start
@@ -68,7 +68,8 @@ perception/
     pieces.py            shared: split cube-coloured pixels into one piece per cube
     app/                 live_app.py (window), worker.py (tracker thread), recorder.py, replay.py, analysis.py, evaluate.py
     antiglare/           dual-camera glare fusion (baseline, not part of the tracking pipeline)
-    safety/              hand_guard.py (skin-colour hand detector), runner.py (background thread, fail-safe `safe` flag)
+    safety/              yolo_hand.py (YOLO hand model, OpenVINO), runner.py (background thread, fail-safe `safe` flag), hand_guard.py (optional colour check)
+  models/                hand_yolov8n_ft2 (OpenVINO IR, see models/README.md);  training/hand_yolo/  how it was made
   tests/                 287 tests + fixtures (synthetic scenes, a real low-angle frame)
   roi.json, colours.json, selection.json   per-machine settings written by the app (not source)
 ```
