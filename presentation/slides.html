@@ -63,6 +63,47 @@ ul { margin: 0; padding-left: 1.1em; }
 .stat .l { font-size: 21px; line-height: 1.3; margin-top: 8px; }
 .stat .s { font-size: 16px; color: var(--faint); margin-top: 6px; font-style: italic; }
 .note { font-size: 18px; color: var(--faint); margin-top: 26px; }
+/* Pipeline: current step highlighted in sync with the arm. */
+.pipe { margin: 10px 0 20px; }
+.step { font-size: 20px; padding: 14px 8px; transition: background .4s, color .4s; }
+.step b { font-size: 25px; }
+.step.cur { background: #000; color: #fff; }
+.arrow { font-size: 28px; padding: 0 6px; }
+#arm { width: 100%; height: auto; }
+
+/* Simulation figures with a slow drift. */
+.sim { display: grid; grid-template-columns: 0.82fr 1fr; gap: 30px; min-height: 0; }
+.simr { display: grid; grid-template-rows: 1fr 1fr; gap: 18px; }
+figure { margin: 0; }
+.frame { overflow: hidden; border: 1.5px solid #000; aspect-ratio: 2 / 1; }
+.frame.tall { aspect-ratio: 1280 / 1200; }
+.frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.slide.on .kb img { animation: drift 14s ease-in-out infinite alternate; }
+.slide.on .simr .kb:nth-child(2) img { animation-delay: -7s; }
+@keyframes drift { from { transform: scale(1); } to { transform: scale(1.07) translate(-1.5%, -1%); } }
+figcaption { font-size: 18px; margin-top: 8px; line-height: 1.3; }
+
+/* Staggered reveal of cards, tiles and steps. */
+.slide.on :is(.card, .stat, .member, .step, figure) { animation: rise .55s cubic-bezier(.2,.7,.2,1) both; }
+.slide.on :is(.card, .stat, .member, .step, figure):nth-child(2) { animation-delay: .08s; }
+.slide.on :is(.card, .stat, .member, .step, figure):nth-child(3) { animation-delay: .16s; }
+.slide.on :is(.card, .stat, .member, .step, figure):nth-child(4) { animation-delay: .24s; }
+.slide.on :is(.card, .stat, .member, .step, figure):nth-child(5) { animation-delay: .32s; }
+.slide.on :is(.card, .stat, .member, .step, figure):nth-child(6) { animation-delay: .40s; }
+.slide.on :is(.card, .stat, .member, .step, figure):nth-child(7) { animation-delay: .48s; }
+.slide.on :is(.card, .stat, .member, .step, figure):nth-child(n+8) { animation-delay: .56s; }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* Title: logo fades in with a soft glow; slow drifting gears behind. */
+.dark img { animation: glow 4s ease-in-out infinite alternate, rise 1s both; }
+@keyframes glow { from { box-shadow: 0 0 30px rgba(43,63,214,.15); } to { box-shadow: 0 0 90px rgba(43,63,214,.45); } }
+.dark .t1, .dark .t2 { animation: rise .9s .4s both; }
+.dark .t2 { animation-delay: .7s; }
+.gears { position: absolute; inset: 0; pointer-events: none; opacity: .07; }
+.gears circle { transform-box: fill-box; transform-origin: center; animation: spin 60s linear infinite; }
+.gears circle:nth-child(2) { animation-direction: reverse; animation-duration: 45s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
 .go { margin-top: 50px; display: inline-block; padding: 22px 54px; font: inherit; font-size: 36px; color: #fff; background: #000; text-decoration: none; }
 .go:hover { background: var(--x); }
 
@@ -77,6 +118,7 @@ body.first { background: #050807; }
 
   <!-- 1. Title -->
   <section class="slide dark on">
+    <svg class="gears" viewBox="0 0 1600 900"><circle cx="180" cy="760" r="260" fill="none" stroke="#fff" stroke-width="40" stroke-dasharray="60 40"/><circle cx="1450" cy="160" r="200" fill="none" stroke="#fff" stroke-width="34" stroke-dasharray="50 36"/></svg>
     <img src="robotx-logo.png" alt="Robot'X logo">
     <div class="t1">Closed-loop anomaly inspection and language-conditioned sorting on an SO-101 arm</div>
     <div class="t2">Robot'X · École polytechnique &nbsp;—&nbsp; Intel Physical AI Challenge · ERH 2026, Zurich</div>
@@ -96,18 +138,51 @@ body.first { background: #050807; }
   <!-- 3. What we built -->
   <section class="slide">
     <div class="rule"><h2>What the robot does</h2><small>one cube, every face inspected</small></div>
-    <div class="pipe">
-      <div class="step"><b>Scan</b>wrist-camera orbit (IK visual servo)</div><div class="arrow">→</div>
-      <div class="step"><b>Detect</b>PatchCore anomaly map per face</div><div class="arrow">→</div>
-      <div class="step"><b>Flip</b>π<sub>0.5</sub> policy turns the cube</div><div class="arrow">→</div>
+    <div class="pipe" id="pipe">
+      <div class="step"><b>Pick</b>IK + visual servoing from the purple plate</div><div class="arrow">→</div>
+      <div class="step"><b>Scan</b>wrist-camera orbit</div><div class="arrow">→</div>
+      <div class="step"><b>Detect</b>PatchCore map per face</div><div class="arrow">→</div>
+      <div class="step"><b>Flip</b>π<sub>0.5</sub> turns the cube</div><div class="arrow">→</div>
       <div class="step"><b>Re-scan</b>hidden face filled in</div><div class="arrow">→</div>
       <div class="step"><b>Decide</b>defect or clean</div><div class="arrow">→</div>
-      <div class="step"><b>Sort</b>π<sub>0.5</sub> follows a language instruction</div>
+      <div class="step"><b>Sort</b>π<sub>0.5</sub> follows a sentence</div>
     </div>
-    <ul>
-      <li>Everything runs <b>on one Intel Core Ultra laptop</b> — no cloud at inference.</li>
-      <li>The decision becomes a <i>sentence</i> sent to a vision-language-action policy.</li>
-    </ul>
+    <svg id="arm" viewBox="0 0 1380 330" aria-label="Animated arm running the pipeline">
+      <line x1="40" y1="282" x2="1340" y2="282" stroke="#000" stroke-width="2"/>
+      <ellipse cx="360" cy="280" rx="90" ry="11" fill="#c6b6ec" stroke="#000" stroke-width="1.5"/>
+      <rect x="520" y="276" width="80" height="6" fill="#000"/>
+      <ellipse cx="980" cy="280" rx="80" ry="11" fill="#9cc3ef" stroke="#000" stroke-width="1.5"/>
+      <ellipse cx="1150" cy="280" rx="72" ry="11" fill="#eea79f" stroke="#000" stroke-width="1.5"/>
+      <g font-size="19" font-style="italic" text-anchor="middle" fill="#555">
+        <text x="360" y="315">purple plate</text><text x="560" y="315">inspection spot</text>
+        <text x="980" y="315">blue · clean</text><text x="1150" y="315">red · defect</text>
+      </g>
+      <polygon id="cone" fill="rgba(0,104,181,.12)" stroke="#0068b5" stroke-width="1.2" stroke-dasharray="5 4" opacity="0"/>
+      <rect x="725" y="236" width="70" height="46" fill="#000"/>
+      <g id="cube"><rect x="-9" y="-19" width="6" height="6" fill="#3a9d4a" stroke="#000" stroke-width="1.2"/><rect x="3" y="-19" width="6" height="6" fill="#3a9d4a" stroke="#000" stroke-width="1.2"/><rect id="cubebody" x="-13" y="-13" width="26" height="26" fill="#3a9d4a" stroke="#000" stroke-width="1.5"/><rect id="heat" x="-13" y="-13" width="26" height="26" fill="#ff8a1c" opacity="0"/></g>
+      <g stroke="#000" stroke-linecap="round" fill="none">
+        <path id="links" stroke-width="16"/>
+        <path id="links2" stroke="#fff" stroke-width="10"/>
+        <path id="grip" stroke-width="5"/>
+      </g>
+      <g id="joints" fill="#fff" stroke="#000" stroke-width="2.5"></g>
+      <text id="armlabel" x="60" y="40" font-size="26" font-style="italic"></text>
+    </svg>
+  </section>
+
+  <!-- 3b. Simulation -->
+  <section class="slide">
+    <div class="rule"><h2>Built in simulation first</h2><small>MuJoCo scene · same cameras as the real table</small></div>
+    <div class="sim">
+      <figure class="kb"><div class="frame tall"><img src="img/servo_sim.jpg" alt="Visual servoing in simulation"></div>
+        <figcaption><b>Figure 1.</b> Visual servoing: the wrist camera centres the brick, then descends (error 105 px → 8 px).</figcaption></figure>
+      <div class="simr">
+        <figure class="kb"><div class="frame"><img src="img/sim_cameras.jpg" alt="Five simulated camera streams"></div>
+          <figcaption><b>Figure 2.</b> Five streams: overhead, side, wrist, and two depth maps (D415).</figcaption></figure>
+        <figure class="kb"><div class="frame"><img src="img/anomaly_samples.jpg" alt="Synthetic defective bricks"></div>
+          <figcaption><b>Figure 3.</b> Synthetic bricks with generated defects for anomaly training.</figcaption></figure>
+      </div>
+    </div>
   </section>
 
   <!-- 4. Intel stack -->
@@ -174,6 +249,7 @@ function show(n) {
   slides.forEach((s, k) => s.classList.toggle('on', k === i));
   document.body.classList.toggle('first', i === 0);
   document.getElementById('num').textContent = (i + 1) + ' / ' + slides.length;
+  if (slides[i].querySelector('#arm') && window.armReset) armReset();
 }
 function fit() {
   const s = Math.min(innerWidth / 1600, innerHeight / 900), d = document.getElementById('deck');
@@ -185,6 +261,84 @@ addEventListener('keydown', (e) => {
   else if (['ArrowLeft', 'PageUp'].includes(e.key)) show(i - 1);
   else if (e.key === 'f' || e.key === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 });
+// Pipeline animation: a planar 2-link arm (analytic IK) runs pick → scan → detect → flip → re-scan → decide → sort.
+(() => {
+  const $ = (id) => document.getElementById(id), steps = document.querySelectorAll('#pipe .step');
+  const S = [760, 228], L1 = 215, L2 = 215, G = 34, C = [560, 263], R = 125, HOME = [760, 110], DOWN = [0, 1];
+  const ease = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const norm = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+  let st, tasks, k, t0;
+
+  const move = (to, dur, gd = DOWN) => ({ dur, run(t, s0) { const e = ease(t); st.tip = lerp(s0.tip, to, e); st.gd = norm(lerp(s0.gd, gd, e)); } });
+  const set = (f, dur = .3) => ({ dur, run(t) { if (t === 0) f(); } });
+  const orbit = (a0, a1, dur) => ({ dur, run(t) {
+    const a = (a0 + (a1 - a0) * ease(t)) * Math.PI / 180; st.tip = [C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)];
+    st.gd = norm([C[0] - st.tip[0], C[1] - st.tip[1]]); st.cone = 1; } });
+  const at = (a) => { a *= Math.PI / 180; return [C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)]; };
+  const look = (a) => norm([C[0] - at(a)[0], C[1] - at(a)[1]]);
+  const step = (i, label) => set(() => { st.step = i; st.label = label; }, 0);
+  const tick = (f, dur) => ({ dur, run: f });
+
+  function build() {
+    st = { tip: HOME.slice(), gd: DOWN, held: false, cube: [360, 267], rot: 0, cone: 0, heat: 0, ok: 0, step: 0, label: '' };
+    tasks = [
+      step(0, 'Pick — IK + visual servoing on the wrist camera'),
+      move([360, 150], 1.2), move([360, 254], .8), set(() => st.held = true), move([360, 140], .7),
+      move([560, 140], 1.0), move([560, 250], .7), set(() => { st.held = false; st.cube = [560, 263]; }), move(at(-160), .8, look(-160)),
+      step(1, 'Scan — the wrist camera orbits the cube'), orbit(-160, -20, 2.6), set(() => st.cone = 0, 0),
+      step(2, 'Detect — PatchCore anomaly map, OpenVINO on the Arc iGPU'), move([560, 140], .6),
+      tick((t) => { st.heat = Math.sin(t * Math.PI * 3) ** 2 * .7; }, 1.6),
+      step(3, 'Flip — π0.5 turns the cube over'), move([560, 250], .7), set(() => st.held = true),
+      move([560, 170], .5), tick((t) => { st.rot = 180 * ease(t); }, .9), move([560, 250], .5),
+      set(() => { st.held = false; st.cube = [560, 263]; }), move(at(-20), .8, look(-20)),
+      step(4, 'Re-scan — the hidden face is filled in'), orbit(-20, -160, 2.2), set(() => st.cone = 0, 0), move([560, 140], .6),
+      step(5, 'Decide — every face clean'), tick(() => { st.ok = 1; }, 1.2),
+      step(6, 'Sort — “put the inspected cube in the blue plate”'), move([560, 250], .7), set(() => st.held = true),
+      move([560, 140], .6), move([980, 140], 1.2), move([980, 254], .7),
+      set(() => { st.held = false; st.cube = [980, 267]; }), move(HOME, 1.0), tick(() => {}, 1.2),
+    ];
+    k = 0; t0 = null;
+  }
+
+  function ik(w) {
+    const dx = w[0] - S[0], dy = w[1] - S[1], d = Math.min(Math.hypot(dx, dy), L1 + L2 - 1), a = Math.atan2(dy, dx);
+    const b = Math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d));
+    const e1 = [S[0] + L1 * Math.cos(a - b), S[1] + L1 * Math.sin(a - b)], e2 = [S[0] + L1 * Math.cos(a + b), S[1] + L1 * Math.sin(a + b)];
+    return e1[1] < e2[1] ? e1 : e2;  // elbow up
+  }
+
+  function draw() {
+    const W = [st.tip[0] - G * st.gd[0], st.tip[1] - G * st.gd[1]], E = ik(W), p = [-st.gd[1], st.gd[0]], o = st.held ? 15 : 22;
+    $('links').setAttribute('d', `M${S}L${E}L${W}`); $('links2').setAttribute('d', `M${S}L${E}L${W}`);
+    const f = (sg) => { const b = [st.tip[0] + sg * o * p[0], st.tip[1] + sg * o * p[1]]; return `M${st.tip}L${b}L${b[0] + 14 * st.gd[0]},${b[1] + 14 * st.gd[1]}`; };
+    $('grip').setAttribute('d', `M${W}L${st.tip}${f(1)}${f(-1)}`);
+    $('joints').innerHTML = [S, E, W].map((q) => `<circle cx="${q[0]}" cy="${q[1]}" r="9"/>`).join('');
+    const c = st.held ? [st.tip[0] + 20 * st.gd[0], st.tip[1] + 20 * st.gd[1]] : st.cube;
+    $('cube').setAttribute('transform', `translate(${c}) rotate(${st.rot})`);
+    $('heat').setAttribute('opacity', st.heat);
+    $('cubebody').setAttribute('stroke', st.ok ? '#0068b5' : '#000'); $('cubebody').setAttribute('stroke-width', st.ok ? 4 : 1.5);
+    const v = norm([C[0] - W[0], C[1] - W[1]]), q = [-v[1] * 45, v[0] * 45];
+    $('cone').setAttribute('points', `${W} ${C[0] + q[0]},${C[1] + q[1]} ${C[0] - q[0]},${C[1] - q[1]}`);
+    $('cone').setAttribute('opacity', st.cone);
+    $('armlabel').textContent = st.label;
+    steps.forEach((el, i) => el.classList.toggle('cur', i === st.step));
+  }
+
+  let s0 = null;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!$('arm').closest('.slide').classList.contains('on')) return;
+    if (t0 === null) { t0 = now; s0 = { tip: st.tip.slice(), gd: st.gd.slice() }; tasks[k].run(0, s0); }
+    const task = tasks[k], t = task.dur ? Math.min(1, (now - t0) / 1000 / task.dur) : 1;
+    task.run(t, s0);
+    if (t >= 1) { k++; t0 = null; if (k >= tasks.length) build(); }
+    if (st.step !== 5 && st.step !== 6) st.ok = 0;
+    draw();
+  }
+  window.armReset = build;
+  build(); draw(); requestAnimationFrame(frame);
+})();
 addEventListener('click', (e) => { if (!e.target.closest('a')) show(i + 1); });
 </script>
 </body>
