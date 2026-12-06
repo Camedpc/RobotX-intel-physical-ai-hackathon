@@ -16,12 +16,13 @@ screen's aspect ratio, so it fills an ultrawide display.
 
 ## What is on screen
 
-- **Instructions** — the two sentences (`ℓ_defect`, `ℓ_clean`), editable, saved in the
+- **Instructions** — the two sentences (`ℓ_defect`, `ℓ_clean`) in a band at the top, editable, saved in the
   browser. The one picked by the decision is highlighted and sent to the policy.
-- **Figure 1** — two bricks drawn from the tracked camera pose: (a) the camera's colours mapped on the faces,
-  (b) the anomaly heat over the photo in dim grey, orange to pale yellow as it rises (the rendering of the brick
-  test bench, `inspect_app.html`). Hatched = not seen yet, darker = seen but no value yet.
-  Dragging adds a rotation; clicking the three axes (bottom left of the first brick) removes it.
+- **Figure 1** — three views of the brick: (a) the wrist camera's frame with the visible faces of the tracked brick
+  drawn over it; (b) the camera's colours mapped on the faces; (c) the anomaly heat over the photo in dim grey, orange
+  to pale yellow as it rises (the rendering of the brick test bench, `inspect_app.html`). Hatched = not seen yet,
+  darker = seen but no value yet. (b) and (c) follow the tracked pose; dragging adds a rotation, and clicking the
+  three axes shows the default view (brick on its base, studs up). `V` or the next scan goes back to the tracked pose.
   The line under it gives the current step, coverage and the decision.
 - **Figure 2** — the same two maps unfolded, so all six faces are visible at once.
 
@@ -33,7 +34,7 @@ screen's aspect ratio, so it fills an ultrawide display.
 | `←` | back one step |
 | `R` | reset (also resets the 4:00 timer) |
 | `A` | auto-run all steps |
-| `V` | drop the rotation added by dragging: back to the tracked pose |
+| `V` | back to the tracked pose (drops the dragged rotation and the default view) |
 | `F` | fullscreen |
 
 ## Data: replay of real scans

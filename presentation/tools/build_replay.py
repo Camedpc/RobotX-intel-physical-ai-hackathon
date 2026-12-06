@@ -12,7 +12,9 @@ frames seen so far, every `--every` frames. In scan2 only the faces that scan1 l
 With --check the final maps of scan1 are compared with unfold6.unfold() on the whole scan.
 
 Written in --out: replay.json and, per moment, a photo atlas (PNG, alpha 0 = not painted) and a heat atlas
-(8-bit PNG, value x 255, 0 = no value yet).
+(8-bit PNG, value x 255, 0 = no value yet); and every camera frame as a JPEG, with the brick's eight corners projected
+in it (replay.json, "px") so the page can draw the faces over the video.
+--camera-only redoes just that last part on an existing replay (a few seconds).
 """
 import argparse, json, sys, time, warnings
 from pathlib import Path
@@ -21,12 +23,13 @@ import cv2, numpy as np
 ap = argparse.ArgumentParser()
 ap.add_argument("--perception", required=True); ap.add_argument("--scan1", required=True); ap.add_argument("--scan2")
 ap.add_argument("--key", default="r18"); ap.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "data" / "replay"))
-ap.add_argument("--every", type=int, default=3); ap.add_argument("--check", action="store_true")
+ap.add_argument("--every", type=int, default=3); ap.add_argument("--check", action="store_true"); ap.add_argument("--camera-only", action="store_true")
 a = ap.parse_args()
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(a.perception) / "perception" / "robot" / "traj"))
 import unfold6 as U                    # noqa: E402  (the real unfolding code)
 from common import cam                 # noqa: E402
+from perception.inspect360.model import FACE_CORNERS   # noqa: E402
 warnings.simplefilter("ignore")
 NAMES = list(U.FACES)
 
@@ -87,7 +90,23 @@ def face_quads():
     return q
 
 
+def camera(scan, si):
+    """Every frame of the scan as s<si>_f<k>.jpg; -> per frame the eight brick corners in the picture (16 numbers)."""
+    scan = Path(scan); P = np.load(scan / "poses.npz"); cap = cv2.VideoCapture(str(scan / "sweep_wrist.mp4")); px = []
+    for k in range(len(P["frame"])):
+        ok, img = cap.read()
+        if ok: cv2.imwrite(str(out / f"s{si}_f{k:03d}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 82])
+        px.append(np.asarray(cam.project(U.BRICK.corners @ P["R"][k].T + P["t"][k]))[:, :2].round(1).ravel().tolist())
+    return px
+
+
 out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+if a.camera_only:
+    J = json.load(open(out / "replay.json")); J["corners"] = {f: list(c) for f, c in FACE_CORNERS.items()}
+    for si, scan in enumerate([s for s in (a.scan1, a.scan2) if s], 1):
+        for fr, px in zip(J["scans"][si - 1]["frames"], camera(scan, si)): fr["px"] = px
+        J["scans"][si - 1]["video"] = True
+    json.dump(J, open(out / "replay.json", "w")); print(f"camera frames and corners added to {out}"); sys.exit()
 for old in out.glob("s?_*.png"): old.unlink()
 photo = np.zeros((U.NY, U.NX, 4), np.uint8); hm = np.full((U.NY, U.NX), np.nan, np.float32); scans = []; t0 = time.time(); fuse_s = []
 faces = NAMES
@@ -102,14 +121,14 @@ for si, scan in enumerate([s for s in (a.scan1, a.scan2) if s], 1):
         ref_photo, ref_hm, _ = U.unfold(P, imgs, cam, np.load(Path(scan) / f"heat_{a.key}.npz")); on = photo[..., 3] > 0
         print(f"check against unfold6.unfold: photo max difference {int(np.abs(ref_photo[on].astype(int) - photo[on][:, :3].astype(int)).max())} grey levels, "
               f"heat max difference {float(np.nanmax(np.abs(ref_hm - hm))):.2e}, same painted texels: {bool(((ref_photo != 28).any(-1) == on).mean() > 0.999)}, same heat texels: {bool((np.isfinite(ref_hm) == np.isfinite(hm)).all())}")
-    painted = {f: float((photo[U.FACES[f][0]][:, 3] > 0).mean()) for f in NAMES}
-    scans.append(dict(source=Path(scan).name, lie=str(P["lie"]) if "lie" in P.files else None, fps=30, faces=list(faces),
-                      frames=[dict(R=P["R"][k].round(5).ravel().tolist(), t=P["t"][k].round(2).tolist(), ok=bool(fit[k] >= U.MIN_FIT)) for k in range(n)], marks=marks,
+    painted = {f: float((photo[U.FACES[f][0]][:, 3] > 0).mean()) for f in NAMES}; px = camera(scan, si)
+    scans.append(dict(source=Path(scan).name, lie=str(P["lie"]) if "lie" in P.files else None, fps=30, faces=list(faces), video=True,
+                      frames=[dict(R=P["R"][k].round(5).ravel().tolist(), t=P["t"][k].round(2).tolist(), ok=bool(fit[k] >= U.MIN_FIT), px=px[k]) for k in range(n)], marks=marks,
                       painted={f: round(v, 3) for f, v in painted.items()}))
     faces = [f for f in NAMES if painted[f] < 0.5]          # the next scan only fills what is still missing
     print(f"scan {si} ({Path(scan).name}, {scans[-1]['lie']}): {n} frames, {len(marks)} moments, faces painted so far: " + ", ".join(f"{f} {100 * v:.0f} %" for f, v in painted.items()))
 v = hm[np.isfinite(hm)]
 json.dump(dict(key=a.key, atlas=[U.NX, U.NY], px_per_mm=U.TEX, brick=dict(width=U.BRICK.width, height=U.BRICK.height), camera=dict(fx=float(cam.fx), fy=float(cam.fy), width=640, height=480),
-               faces=face_quads(), heat=dict(median=round(float(np.median(v)), 4), p99=round(float(np.percentile(v, 99)), 4), max=round(float(v.max()), 4)), scans=scans), open(out / "replay.json", "w"))
+               faces=face_quads(), corners={f: list(c) for f, c in FACE_CORNERS.items()}, heat=dict(median=round(float(np.median(v)), 4), p99=round(float(np.percentile(v, 99)), 4), max=round(float(v.max()), 4)), scans=scans), open(out / "replay.json", "w"))
 print(f"wrote {out} in {time.time() - t0:.1f} s; one fusion of the frames so far: median {1000 * np.median(fuse_s):.0f} ms, slowest {1000 * max(fuse_s):.0f} ms; "
       f"final heat: median {np.median(v):.3f}, 99th percentile {np.percentile(v, 99):.3f}, max {v.max():.3f}")

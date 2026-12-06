@@ -58,7 +58,10 @@ function slerp(a, b, t) {
 let D = null;                       // replay.json
 let poses = [];                     // per scan: per frame {R (centred), d} with untrusted frames holding the last trusted pose
 const images = {};                  // file name → decoded Image
-let NX = 0, NY = 0, FACES = [], lo = 0, hi = 1, tau = 1, zoom = 1;
+let NX = 0, NY = 0, FACES = [], lo = 0, hi = 1, tau = 1, zoom = 1, dmed = 170;
+const camName = (s, k) => `s${s + 1}_f${String(k).padStart(3, '0')}.jpg`;
+// the "default" view: the brick standing on its base, studs up, seen from three quarters above
+const DEFAULT_R = mul(rotX(0.52), mul([1, 0, 0, 0, 0, -1, 0, 1, 0], [Math.cos(0.6), -Math.sin(0.6), 0, Math.sin(0.6), Math.cos(0.6), 0, 0, 0, 1]));
 
 async function load() {
   D = await (await fetch(REPLAY + 'replay.json')).json();
@@ -74,9 +77,9 @@ async function load() {
   });
   // display range of the heat; the threshold is a placeholder until the pipeline has a calibrated one
   lo = D.heat.median; hi = D.heat.max; tau = lo + 0.6 * (hi - lo);
-  const ds = poses.flat().map((p) => p.d).sort((a, b) => a - b), dmed = ds[ds.length >> 1];
+  const ds = poses.flat().map((p) => p.d).sort((a, b) => a - b); dmed = ds[ds.length >> 1];
   zoom = 0.8 * D.camera.height * dmed / (D.camera.fx * Math.hypot(D.brick.width, D.brick.width, D.brick.height));
-  const names = D.scans.flatMap((s) => s.marks.flatMap((m) => [m.photo, m.heat]));
+  const names = D.scans.flatMap((s, i) => s.marks.flatMap((m) => [m.photo, m.heat]).concat(s.video ? s.frames.map((_, k) => camName(i, k)) : []));
   await Promise.all(names.map((n) => new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(images[n] = im); im.onerror = bad; im.src = REPLAY + n; })));
   $('source').textContent = `data: replay of ${D.scans.length} recorded scans · heat ${D.key}`;
 }
@@ -135,7 +138,7 @@ function showMark(m) {
 }
 
 /** The brick's three axes as the camera sees them, coloured as in Blender; clicking it drops the rotation added by dragging. */
-const AXIS_COL = { x: '#f0364f', y: '#7fc41a', z: '#2f83ee' };
+const AXIS_COL = { x: '#ff0a2f', y: '#00d21f', z: '#0a5cff' };
 function drawGizmo(cv, R) {
   const c = cv.getContext('2d'), S = cv.width, L = S * 0.36;
   c.clearRect(0, 0, S, S); c.lineCap = 'round'; c.lineJoin = 'round'; c.font = `${S * 0.11}px LM, serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -143,12 +146,32 @@ function drawGizmo(cv, R) {
   for (const { n, v } of axes) {       // thin line, slender filled head; paler when it points away
     const len = Math.hypot(v[0], v[1]), ux = len > 1e-6 ? v[0] / len : 0, uy = len > 1e-6 ? v[1] / len : 0;
     const x = S / 2 + v[0] * L, y = S / 2 + v[1] * L, h = Math.min(S * 0.11, len * L), w = h * 0.22;
-    c.globalAlpha = v[2] > 0 ? 0.4 : 1; c.strokeStyle = c.fillStyle = AXIS_COL[n]; c.lineWidth = S * 0.012;
+    c.globalAlpha = v[2] > 0 ? 0.55 : 1; c.strokeStyle = c.fillStyle = AXIS_COL[n]; c.lineWidth = S * 0.014;
     c.beginPath(); c.moveTo(S / 2, S / 2); c.lineTo(x - ux * h, y - uy * h); c.stroke();
     c.beginPath(); c.moveTo(x, y); c.lineTo(x - ux * h - uy * w, y - uy * h + ux * w); c.lineTo(x - ux * h + uy * w, y - uy * h - ux * w); c.closePath(); c.fill();
     c.fillText(n, S / 2 + v[0] * (L + S * 0.08), S / 2 + v[1] * (L + S * 0.08));
   }
   c.globalAlpha = 1;
+}
+
+/** The wrist camera's frame k of scan s, with the visible faces of the tracked brick drawn over it. */
+let camShown = '';
+function drawCam(s, k) {
+  const key = s + ':' + k; if (key === camShown) return; camShown = key;
+  const cv = $('camView'), c = cv.getContext('2d'), im = images[camName(s, k)], fr = D.scans[s].frames[k];
+  if (im) c.drawImage(im, 0, 0, cv.width, cv.height); else { c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height); }
+  if (!fr.px) return;
+  c.lineJoin = 'round'; c.font = 'italic 17px LM, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.setLineDash(fr.ok ? [] : [6, 5]);
+  for (const f of FACES) {
+    const q = D.faces[f], N = mv(fr.R, q.normal), C = mv(fr.R, q.centre);
+    if (N[0] * (C[0] + fr.t[0]) + N[1] * (C[1] + fr.t[1]) + N[2] * (C[2] + fr.t[2]) >= 0) continue;      // face turned away
+    const pts = D.corners[f].map((i) => [fr.px[2 * i], fr.px[2 * i + 1]]);
+    c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath();
+    c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.55)'; c.stroke(); c.lineWidth = 1.6; c.strokeStyle = '#fff'; c.stroke();
+    const cx = pts.reduce((a, p) => a + p[0], 0) / 4, cy = pts.reduce((a, p) => a + p[1], 0) / 4;
+    c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; c.strokeText(f, cx, cy); c.fillStyle = '#fff'; c.fillText(f, cx, cy);
+  }
+  c.setLineDash([]);
 }
 
 /** Unfolded maps, in the layout of the atlas: walls round the stud face, hollow face on the right. */
@@ -168,17 +191,18 @@ const instruction = (v) => $(v === 'defect' ? 'instrDefect' : 'instrClean').valu
 // ───────────────────────── sequencing ─────────────────────────
 let stage = 0, prog = 1, running = false, auto = false, autoWait = 0, t0 = null, ready = false;
 let U = I3, dragging = null;                  // extra rotation added by dragging, on top of the tracked pose
+let free = false;                             // true: the bricks are shown in the default view instead of the tracked pose
 const nFrames = (s) => (D.scans[s] ? D.scans[s].frames.length : 0);
 const duration = (k) => [0, nFrames(0) / 30, 2.6, nFrames(1) / 30, 1.6, 0.4][k] || 0.01;
 
-function start(k) { stage = k; prog = 0; running = true; if (t0 === null) t0 = performance.now(); if (k === 1 || k === 3) U = I3; }   // a scan starts on the tracked pose
+function start(k) { stage = k; prog = 0; running = true; if (t0 === null) t0 = performance.now(); if (k === 1 || k === 3) { U = I3; free = false; } }   // a scan starts on the tracked pose
 function advance() {
   if (!ready) return;                       // keys pressed while the replay is still loading are ignored
   if (running) { prog = 1; running = false; return; }
   if (stage < STAGES.length - 1) start(stage + 1);
 }
 function jump(k) { stage = k; prog = 1; running = false; }
-function reset() { jump(0); t0 = null; auto = false; U = I3; }
+function reset() { jump(0); t0 = null; auto = false; U = I3; free = false; }
 function tick(dt) {
   if (running) {
     prog = Math.min(1, prog + dt / duration(stage));
@@ -195,15 +219,15 @@ function current() {
     const n = nFrames(scanOf), k = clamp(Math.floor(prog * n), 0, n - 1), marks = D.scans[scanOf].marks;
     let m = scanOf ? last(0) : null;
     for (const c of marks) { if (c.frame <= k) m = c; else break; }
-    return { mark: m, pose: poses[scanOf][k], frame: k, n };
+    return { mark: m, pose: poses[scanOf][k], frame: k, n, cam: [scanOf, k] };
   }
-  if (stage === 0) return { mark: null, pose: poses[0][0] };
+  if (stage === 0) return { mark: null, pose: poses[0][0], cam: [0, 0] };
   if (stage === 2 && poses[1]) {
     const a = poses[0][poses[0].length - 1], b = poses[1][0], p = ease(prog);
-    return { mark: last(0), pose: { R: fromQuat(slerp(toQuat(a.R), toQuat(b.R), p)), d: a.d + (b.d - a.d) * p } };
+    return { mark: last(0), pose: { R: fromQuat(slerp(toQuat(a.R), toQuat(b.R), p)), d: a.d + (b.d - a.d) * p }, cam: prog < 0.5 ? [0, poses[0].length - 1] : [1, 0] };
   }
   const s = poses[1] ? 1 : 0;
-  return { mark: last(s), pose: poses[s][poses[s].length - 1] };
+  return { mark: last(s), pose: poses[s][poses[s].length - 1], cam: [s, poses[s].length - 1] };
 }
 
 // ───────────────────────── rendering ─────────────────────────
@@ -212,9 +236,10 @@ function render() {
   if (!D) return;
   const cur = current();
   showMark(cur.mark);
+  drawCam(...cur.cam);
 
   // bricks: every face is placed from the tracked pose, in the camera's own perspective
-  const R = mul(U, cur.pose.R), d = cur.pose.d;
+  const R = mul(U, free ? DEFAULT_R : cur.pose.R), d = free ? dmed : cur.pose.d;
   for (const f of FACES) {
     const q = D.faces[f], X = mv(R, q.du), Y = mv(R, q.dv), N = mv(R, q.normal), T = mv(R, q.origin), C = mv(R, q.centre);
     const vis = N[0] * C[0] + N[1] * C[1] + N[2] * (C[2] + d) < 0;
@@ -253,13 +278,13 @@ function layout() {
   const st = $('stage');
   st.style.width = W + 'px'; st.style.transform = `scale(${Math.min(innerHeight / H, innerWidth / W)})`;
   if (!D) return;
-  const sc = document.querySelector('.scene'), side = Math.min(sc.clientHeight, sc.clientWidth);
+  const sc = document.querySelector('.scene3d'), side = Math.min(sc.clientHeight, sc.clientWidth);
   persp = D.camera.fx * (side / D.camera.height) * zoom;       // the camera's focal length, in scene pixels
-  for (const s of document.querySelectorAll('.scene')) s.style.perspective = persp + 'px';
+  for (const s of document.querySelectorAll('.scene3d')) s.style.perspective = persp + 'px';
 }
 
 function bind() {
-  for (const sc of document.querySelectorAll('.scene')) {
+  for (const sc of document.querySelectorAll('.scene3d')) {
     sc.addEventListener('pointerdown', (e) => { dragging = { x: e.clientX, y: e.clientY }; sc.setPointerCapture(e.pointerId); });
     sc.addEventListener('pointermove', (e) => {
       if (!dragging) return;
@@ -270,7 +295,7 @@ function bind() {
     sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
   }
   for (const g of document.querySelectorAll('.gizmo')) {
-    g.addEventListener('pointerdown', (e) => { e.stopPropagation(); U = I3; });
+    g.addEventListener('pointerdown', (e) => { e.stopPropagation(); U = I3; free = true; });   // default view
   }
   for (const id of ['instrDefect', 'instrClean']) {
     const el = $(id);
@@ -285,7 +310,7 @@ function bind() {
     else if (k === 'arrowleft' || k === 'pageup') { e.preventDefault(); jump(Math.max(0, stage - 1)); }
     else if (k === 'r') reset();
     else if (k === 'a') { auto = !auto; autoWait = 0; }
-    else if (k === 'v') U = I3;
+    else if (k === 'v') { U = I3; free = false; }
     else if (k === 'f') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
   });
   addEventListener('resize', layout);

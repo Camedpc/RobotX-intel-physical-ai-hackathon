@@ -24,37 +24,40 @@
     </div>
   </header>
 
+  <section id="instr">
+    <h2><span class="num">1</span>Instructions</h2>
+    <label class="instr">
+      <span class="sym"><i>ℓ</i><sub>defect</sub></span>
+      <textarea id="instrDefect" rows="2" spellcheck="false"></textarea>
+    </label>
+    <label class="instr">
+      <span class="sym"><i>ℓ</i><sub>clean</sub></span>
+      <textarea id="instrClean" rows="2" spellcheck="false"></textarea>
+    </label>
+    <div class="legend">
+      <div><span class="sw sw-hatch"></span>unobserved</div>
+      <div><span class="sw sw-pending"></span>observed, inference pending</div>
+      <div><span class="sw sw-ramp"></span>anomaly score <i>A</i>: low → high</div>
+    </div>
+  </section>
+
   <main>
-    <section class="col" id="colLeft">
-      <h2><span class="num">1</span>Instructions</h2>
-      <label class="instr">
-        <span class="sym"><i>ℓ</i><sub>defect</sub></span>
-        <textarea id="instrDefect" rows="3" spellcheck="false"></textarea>
-      </label>
-      <label class="instr">
-        <span class="sym"><i>ℓ</i><sub>clean</sub></span>
-        <textarea id="instrClean" rows="3" spellcheck="false"></textarea>
-      </label>
-
-      <div class="legend">
-        <div><span class="sw sw-hatch"></span>unobserved</div>
-        <div><span class="sw sw-pending"></span>observed, inference pending</div>
-        <div><span class="sw sw-ramp"></span>anomaly score <i>A</i>: low → high</div>
-      </div>
-    </section>
-
     <section class="col" id="colCentre">
       <div class="cubes" id="cubes">
         <figure>
-          <div class="scene"><canvas class="gizmo" width="200" height="200" title="reset rotation"></canvas><div class="world" id="worldTex"></div></div>
-          <figcaption>(a) Texture map <i>T</i></figcaption>
+          <div class="scene"><canvas id="camView" width="640" height="480"></canvas></div>
+          <figcaption>(a) Wrist camera, tracked faces</figcaption>
         </figure>
         <figure>
-          <div class="scene"><div class="world" id="worldAno"></div></div>
-          <figcaption>(b) Anomaly map <i>A</i></figcaption>
+          <div class="scene scene3d"><canvas class="gizmo" width="200" height="200" title="default view"></canvas><div class="world" id="worldTex"></div></div>
+          <figcaption>(b) Texture map <i>T</i></figcaption>
+        </figure>
+        <figure>
+          <div class="scene scene3d"><div class="world" id="worldAno"></div></div>
+          <figcaption>(c) Anomaly map <i>A</i></figcaption>
         </figure>
       </div>
-      <div class="caption"><b>Figure 1.</b> Surface maps of the inspected brick, drawn from the tracked camera pose and filled in as frames arrive. <span id="status"></span></div>
+      <div class="caption"><b>Figure 1.</b> The inspected brick: camera frame with the tracked faces, and the surface maps drawn from the tracked pose, filled in as frames arrive. <span id="status"></span></div>
     </section>
 
     <section class="col" id="colRight">
@@ -65,7 +68,6 @@
       <div class="caption"><b>Figure 2.</b> Unfolded maps: <i>T</i> (top), <i>A</i> (bottom).</div>
     </section>
   </main>
-
 </div>
 <script src="app.js"></script>
 </body>
