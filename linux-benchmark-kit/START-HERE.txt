@@ -1,0 +1,108 @@
+ROBOTX BENCHMARK KIT — LINUX
+
+1. Extract linux-benchmark-kit.zip on the target PC.
+2. From the directory containing the extracted folder, run:
+
+   bash linux-benchmark-kit/run.sh
+
+3. Copy back the ZIP printed on the last line:
+
+   linux-benchmark-kit/results/<timestamp>.zip
+
+The default run tests both models on every CPU, GPU and NPU that OpenVINO
+detects. It measures each model/device combination for 20 seconds twice,
+with an idle baseline at the start of each pass. Expect roughly 5–8 minutes
+for three or four devices, depending on system setup and model compilation.
+Keep the power source and cooling settings unchanged during each run.
+
+SETUP AND OPTIONAL COMMANDS
+
+The launcher creates a local Python virtual environment. The bundled offline
+wheels target 64-bit x86 Linux with Python 3.12 and glibc 2.28 or newer. For
+another supported Python version, the launcher falls back to PyPI. Use
+PYTHON=python3.12 before the first launch if that Python is available alongside
+the system default. If virtual environments are unavailable on Debian or
+Ubuntu, install python3-venv for the interpreter you are using.
+
+List detected devices before the timed run:
+   bash linux-benchmark-kit/run.sh --list-devices
+
+Quick rehearsal:
+   bash linux-benchmark-kit/run.sh --passes 1 --seconds 5 --idle-seconds 5
+
+Use the exact device IDs returned by --list-devices if selecting a subset.
+GPU.0 and GPU.1 numbering can differ from the Windows laptop. Match the full
+device name and integrated/discrete type in metadata.json.
+
+To compare two power profiles, select each profile in the Linux system or
+vendor utility, keep the power source the same, and run once per profile:
+   bash linux-benchmark-kit/run.sh --label quiet
+   bash linux-benchmark-kit/run.sh --label performance
+
+--label only tags the results. The script records the active profile when
+powerprofilesctl is available. Check the profile settings before each run.
+
+For a 10-minute thermal run on a selected device, use its detected ID:
+   bash linux-benchmark-kit/run.sh --models patchcore --devices GPU.0 --passes 1 --seconds 600
+
+The Intel Arc requires a compatible Intel GPU compute driver. An NPU
+requires compatible hardware, firmware and driver support. These are
+machine prerequisites. The kit does not make system changes. If an expected
+device is missing, check the device list and driver setup before benchmarking.
+
+Intel GPU configuration:
+https://docs.openvino.ai/2026/get-started/install-openvino/configurations/configurations-intel-gpu.html
+Intel NPU configuration:
+https://docs.openvino.ai/2026/get-started/install-openvino/configurations/configurations-intel-npu.html
+
+POWER AND TEMPERATURE
+
+The kit discovers Linux RAPL energy counters, hwmon power/energy channels,
+thermal zones and battery discharge telemetry. It records individual sensor
+paths, names, scopes and read availability. CPU package and GPU sensor
+measurements answer different questions and may overlap on integrated parts.
+Compare the same sensor scope across devices. Keep unavailable readings blank.
+RAPL access depends on the kernel and local permissions.
+
+On a desktop without battery telemetry, use a wall meter to compare whole-PC
+images per joule. If an external logger on the PC keeps a local file updated
+with a single numeric reading in watts, pass its filename:
+   bash linux-benchmark-kit/run.sh --wall-meter-file /path/to/watts.txt
+
+The external logger must keep updating during every run. The benchmark
+samples the latest value and integrates it over time. A manually entered
+static value cannot characterize changing power. Without a supported
+whole-system sensor, only the available component-level energy is reported.
+
+FILES TO BRING BACK
+
+metadata.json        Hardware, OpenVINO, options, source asset hashes and sensors
+performance.csv     Per-pass latency, throughput, compile time and errors
+telemetry_summary.csv
+                    Mean watts, joules and images/J by sensor, plus temperatures
+pass-*-run-*.json    Individual inference timings and timestamped sensor readings
+
+Each invocation produces a separate ZIP. Failed device cases are logged and
+the script continues to the next case. A nonzero exit status can accompany a
+usable partial report. Copy both ZIPs back if you tested two profiles.
+
+MODELS AND INPUTS
+
+PatchCore uses the Windows benchmark's ready-to-run OpenVINO XML/BIN. The
+included wrist_green checkpoint has a memory-bank tensor that matches the
+export byte for byte. The checkpoint is supplied for provenance and is not
+loaded during measurement. The example image is a RobotX simulation sample
+sheet, not an accuracy validation dataset.
+
+YOLOv8n uses RobotX's hand_yolov8n_ft2 XML/BIN. The BIN contains the trained
+weights. The source branch does not include a PyTorch checkpoint for this
+export. The accompanying hand image is RobotX's test fixture.
+
+Each model cycles through its bundled example and 15 seeded synthetic
+inputs. The benchmark times synchronous OpenVINO inference, one image at a
+time. It does not measure detection accuracy, camera capture or robot action.
+
+YOLO model and fixture source:
+https://github.com/Camedpc/RobotX-intel-physical-ai-hackathon/tree/9298ecf78e22443291ab3ba3d373fac2b91d7877/perception
+PatchCore example image source:
+https://github.com/Camedpc/RobotX-intel-physical-ai-hackathon/blob/da2dd716d6ea7e51b68b53a7e78967de5d58e597/src/sim/docs/anomaly_samples.jpg
