@@ -46,7 +46,22 @@ class ColorBlobConfig:
     dark_value: int = 60  # pixels darker than this are reported as (colour-only) occluders
     # Area thresholds as fractions of the image area, so they survive resolution changes.
     min_cube_area_frac: float = 0.0005
-    basket_min_area_frac: float = 0.012  # pieces at least this big are baskets
+    basket_min_area_frac: float = 0.012  # pieces at least this big are baskets...
+    # ...unless they are small for a bowl and brick-shaped: a brick close to a low camera looks as big as a bowl.
+    # Measured on a side view (D415 at table height): bricks 1.0-2.4 % of the image with aspect 1.0-1.6; bowls there
+    # are elongated ellipses (aspect 2-4.5) or bigger, and from above every bowl is 8 % or more. A piece touching the
+    # image edge stays a bowl: a bowl cut off by the frame can look small and square. None = size alone decides.
+    big_cube_max_area_frac: float | None = 0.03
+    big_cube_max_aspect: float = 1.6
+    # A bowl is one blob: parts of a bowl-coloured piece smaller than this share of its biggest part are bits of
+    # something else of a similar hue (a blue brick against a cyan bowl) and must not stretch the bowl's outline.
+    basket_min_part: float = 0.15
+    # A bowl is one even colour (a cyan bowl measured hue 93-95, saturation 220-255), while the hue split above lets
+    # in anything within `hue_split_gap`: a neighbouring pale bowl whose rim reads bluish (hue ~110, saturation ~110)
+    # joined a cyan bowl and its outline spread over both. Before its outline is drawn, a bowl keeps only pixels near
+    # its own hue and saturation. None = keep the whole piece.
+    basket_hue_band: float | None = 10.0
+    basket_sat_frac: float = 0.5  # of the piece's median saturation
     # A saturated blob is split into pieces of one colour each, so touching bricks of
     # different colours come out as separate objects.
     hue_split_gap: float = 15.0
@@ -227,6 +242,11 @@ class ColorBlobDetector:
             sub = ctx.crop(sl)
             lift = lambda d: _lift(d, sl, (h, w))  # noqa: E731
             for piece in self._split_by_hue(labels[sl] == i, sub):
+                if np.count_nonzero(piece) >= basket_min and self._big_brick(piece, sub, (x0, y0), (h, w)):
+                    c = self._try_cube(piece, sub)
+                    if c is not None:
+                        piece_cubes.append(lift(c))
+                        continue
                 if np.count_nonzero(piece) >= basket_min:
                     b = self._try_basket(piece, sub)
                     if b is not None:
@@ -276,8 +296,34 @@ class ColorBlobDetector:
         padded = np.concatenate([hist[-4:], hist, hist[:4]])
         return float(np.argmax(np.convolve(padded, np.ones(9), mode="valid")))
 
+    def _big_brick(self, piece: np.ndarray, ctx, origin: tuple[int, int], frame: tuple[int, int]) -> bool:
+        """A bowl-sized piece that is a brick close to the camera: small for a bowl, square, inside the frame."""
+        cfg = self.cfg
+        if cfg.big_cube_max_area_frac is None or np.count_nonzero(piece) >= cfg.big_cube_max_area_frac * ctx.img_area:
+            return False
+        x, y, bw, bh = cv2.boundingRect(piece.astype(np.uint8))
+        x, y = x + origin[0], y + origin[1]
+        if x <= 0 or y <= 0 or x + bw >= frame[1] or y + bh >= frame[0]:
+            return False
+        (_, _), (rw, rh), _ = cv2.minAreaRect(cv2.findNonZero(piece.astype(np.uint8)))
+        return min(rw, rh) > 0 and max(rw, rh) / min(rw, rh) <= cfg.big_cube_max_aspect
+
+    def _basket_core(self, piece: np.ndarray, ctx) -> np.ndarray:
+        """The pixels of a bowl-coloured piece that are the bowl's own colour (see `basket_hue_band`)."""
+        cfg = self.cfg
+        if cfg.basket_hue_band is None:
+            return piece
+        peak = self._hue_peak(ctx.hue[piece])
+        core = piece & (_hue_gap(ctx.hue, peak) <= cfg.basket_hue_band)
+        core &= ctx.sat >= cfg.basket_sat_frac * float(np.median(ctx.sat[piece]))
+        core = cv2.morphologyEx(core.astype(np.uint8), cv2.MORPH_OPEN, ctx.k_open) > 0
+        return core if np.count_nonzero(core) >= ctx.min_cube else piece
+
     def _try_basket(self, piece: np.ndarray, ctx) -> Detection | None:
+        piece = self._basket_core(piece, ctx)
         contours, _ = cv2.findContours(piece.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        areas = [cv2.contourArea(c) for c in contours]
+        contours = [c for c, a in zip(contours, areas) if a >= self.cfg.basket_min_part * max(areas)]
         hull = cv2.convexHull(np.vstack(contours))
         hull_area = cv2.contourArea(hull)
         # Solidity of the OUTER shape: holes inside do not count. A bowl whose floor has a different hue from its

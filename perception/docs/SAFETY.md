@@ -1,6 +1,7 @@
 # Hand guard: stop the arm when a hand enters the workspace
 
-`perception.safety` watches the overhead feed for a human hand and tells the robot loop to stop. The detector is a small
+`perception.safety` watches the overhead feed for a human hand and tells the robot loop to stop. (The same package also holds
+`bricks.py`, the separate loose-bricks / out-of-reach alarms run by `scripts/safety_check.py`.) The detector is a small
 **YOLO hand model run through OpenVINO** (`YoloHandGuard`); an older skin-colour check is kept as an optional, non-default
 alternative (`make_guard("colour")`, last section).
 

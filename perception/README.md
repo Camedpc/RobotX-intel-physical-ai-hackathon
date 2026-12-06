@@ -68,7 +68,8 @@ perception/
     pieces.py            shared: split cube-coloured pixels into one piece per cube
     app/                 live_app.py (window), worker.py (tracker thread), recorder.py, replay.py, analysis.py, evaluate.py
     antiglare/           dual-camera glare fusion (baseline, not part of the tracking pipeline)
-    safety/              yolo_hand.py (YOLO hand model, OpenVINO), runner.py (background thread, fail-safe `safe` flag), hand_guard.py (optional colour check)
+    safety/              yolo_hand.py (YOLO hand model, OpenVINO), runner.py (background thread, fail-safe `safe` flag), hand_guard.py (optional colour check),
+                         bricks.py (loose / out-of-reach brick alarms, see scripts/safety_check.py)
   models/                hand_yolov8n_ft2 (OpenVINO IR, see models/README.md);  training/hand_yolo/  how it was made
   tests/                 287 tests + fixtures (synthetic scenes, a real low-angle frame)
   roi.json, colours.json, selection.json   per-machine settings written by the app (not source)
