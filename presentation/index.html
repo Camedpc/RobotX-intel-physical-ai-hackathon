@@ -20,7 +20,7 @@
     </div>
     <div class="head-side right">
       <div id="timer">0:00 / 4:00</div>
-      <div id="source">data: simulation · sample <span id="sampleName">1</span></div>
+      <div id="source"></div>
     </div>
   </header>
 
@@ -55,13 +55,13 @@
           <figcaption>(b) Anomaly map <i>A</i></figcaption>
         </figure>
       </div>
-      <div class="caption"><b>Figure 1.</b> Surface maps of the inspected cube, updated online. <span id="status"></span></div>
+      <div class="caption"><b>Figure 1.</b> Surface maps of the inspected brick, drawn from the tracked camera pose and filled in as frames arrive. <span id="status"></span></div>
     </section>
 
     <section class="col" id="colRight">
       <div class="nets">
-        <div class="net"><canvas id="netTex" width="516" height="388"></canvas></div>
-        <div class="net"><canvas id="netAno" width="516" height="388"></canvas></div>
+        <div class="net"><canvas id="netTex"></canvas></div>
+        <div class="net"><canvas id="netAno"></canvas></div>
       </div>
       <div class="caption"><b>Figure 2.</b> Unfolded maps: <i>T</i> (top), <i>A</i> (bottom).</div>
     </section>

@@ -1,22 +1,19 @@
-/* RobotX presentation — inspect-and-sort visuals.
+/* RobotX presentation — inspect-and-sort visuals, driven by a replay of real scans.
  *
- * No dependencies, no build step. Everything shown is driven through the small
- * `Inspect` data API at the bottom of the "maps" section (setTexture / reveal /
- * setScore), so the simulator below can later be replaced by the real pipeline.
+ * data/replay/ (built by tools/build_replay.py) holds, for each scan, the brick pose in every frame and the
+ * six-face maps (photo, anomaly heat) as known "so far" every few frames. The page plays them back in real time:
+ * the two bricks are drawn from the tracked camera pose (rotation and distance) and fill in as the maps arrive.
+ * No dependencies, no build step.
  */
 (() => {
 'use strict';
 
-// ───────────────────────── constants ─────────────────────────
-const G = 16;                       // anomaly / reveal grid per face (G×G cells)
-const TEX = 256;                    // face canvas resolution
-const CS = TEX / G;                 // cell size in px
-const TAU = 0.5;                    // decision threshold on the anomaly score
-const FACES = ['front', 'right', 'back', 'left', 'top', 'bottom'];   // F1…F6
+const REPLAY = 'data/replay/';
+const K = 3;                        // face canvas pixels per atlas texel
+const CELL = 8;                     // anomaly dot grid, in texels (4 texels per mm)
 const BUDGET_S = 240;               // 4-minute talk
 const STAGES = ['idle', 'scan1', 'flip', 'scan2', 'decide', 'place'];
-const DURATION = [0, 9, 2.6, 3.5, 1.6, 3.5];      // seconds per stage (simulation)
-const FLIP_INSTRUCTION = 'Flip the cube upside down.';
+const FLIP_INSTRUCTION = 'Flip the brick upside down.';
 const DEFAULTS = {
   instrDefect: 'Put the defective block in the left bin.',
   instrClean: 'Put the clean block in the right bin.',
@@ -26,250 +23,183 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (p) => p * p * (3 - 2 * p);
 
-// ───────────────────────── maps (data model + API) ─────────────────────────
-const tex = {}, seen = {}, score = {}, dirty = {};
-function resetMaps() {
+// ───────────────────────── small 3×3 / quaternion helpers (row-major) ─────────────────────────
+const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const mul = (A, B) => { const C = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]; return C; };
+const mv = (A, v) => [A[0] * v[0] + A[1] * v[1] + A[2] * v[2], A[3] * v[0] + A[4] * v[1] + A[5] * v[2], A[6] * v[0] + A[7] * v[1] + A[8] * v[2]];
+const rotX = (a) => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)];
+const rotY = (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
+/** Smallest rotation that brings direction t onto the optical axis (+z): the brick is drawn at the image centre. */
+function centring(t) {
+  const n = Math.hypot(...t), u = t.map((x) => x / n), ax = [u[1], -u[0], 0], s = Math.hypot(ax[0], ax[1]), c = u[2];
+  if (s < 1e-9) return I3;
+  const x = ax[0] / s, y = ax[1] / s, C = 1 - c;
+  return [c + x * x * C, x * y * C, y * s, x * y * C, c + y * y * C, -x * s, -y * s, x * s, c];
+}
+function toQuat(m) {
+  const tr = m[0] + m[4] + m[8]; let w, x, y, z;
+  if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; w = s / 4; x = (m[7] - m[5]) / s; y = (m[2] - m[6]) / s; z = (m[3] - m[1]) / s; }
+  else if (m[0] > m[4] && m[0] > m[8]) { const s = Math.sqrt(1 + m[0] - m[4] - m[8]) * 2; w = (m[7] - m[5]) / s; x = s / 4; y = (m[1] + m[3]) / s; z = (m[2] + m[6]) / s; }
+  else if (m[4] > m[8]) { const s = Math.sqrt(1 + m[4] - m[0] - m[8]) * 2; w = (m[2] - m[6]) / s; x = (m[1] + m[3]) / s; y = s / 4; z = (m[5] + m[7]) / s; }
+  else { const s = Math.sqrt(1 + m[8] - m[0] - m[4]) * 2; w = (m[3] - m[1]) / s; x = (m[2] + m[6]) / s; y = (m[5] + m[7]) / s; z = s / 4; }
+  return [w, x, y, z];
+}
+function fromQuat([w, x, y, z]) {
+  return [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
+}
+function slerp(a, b, t) {
+  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; if (d < 0) { b = b.map((v) => -v); d = -d; }
+  if (d > 0.9995) return a.map((v, i) => v + (b[i] - v) * t);
+  const th = Math.acos(d), s = Math.sin(th), ka = Math.sin((1 - t) * th) / s, kb = Math.sin(t * th) / s;
+  return a.map((v, i) => ka * v + kb * b[i]);
+}
+
+// ───────────────────────── replay data ─────────────────────────
+let D = null;                       // replay.json
+let poses = [];                     // per scan: per frame {R (centred), d} with untrusted frames holding the last trusted pose
+const images = {};                  // file name → decoded Image
+let NX = 0, NY = 0, FACES = [], lo = 0, hi = 1, tau = 1, zoom = 1;
+
+async function load() {
+  D = await (await fetch(REPLAY + 'replay.json')).json();
+  [NX, NY] = D.atlas; FACES = Object.keys(D.faces);
   for (const f of FACES) {
-    seen[f] = new Uint8Array(G * G);
-    score[f] = new Float32Array(G * G).fill(NaN);
-    dirty[f] = true;
+    const q = D.faces[f], [x0, y0, x1, y1] = q.rect; q.w = x1 - x0; q.h = y1 - y0;
+    q.centre = q.origin.map((o, i) => o + q.du[i] * q.w / 2 + q.dv[i] * q.h / 2);
   }
-}
-const Inspect = {
-  FACES, G, TAU,
-  reset: resetMaps,
-  /** Source image (canvas / img / video) for a face; drawn in grayscale. */
-  setTexture(f, img) { tex[f] = img; dirty[f] = true; },
-  /** Mark cell i (row-major, 0…G²−1) of face f as observed by the camera. */
-  reveal(f, i) { if (!seen[f][i]) { seen[f][i] = 1; dirty[f] = true; } },
-  /** Anomaly score in [0,1] for cell i of face f. */
-  setScore(f, i, s) { if (score[f][i] !== s) { score[f][i] = s; dirty[f] = true; } },
-};
-window.Inspect = Inspect;
-
-// ───────────────────────── cube views ─────────────────────────
-const hatch = document.createElement('canvas');
-hatch.width = hatch.height = TEX;
-{
-  const c = hatch.getContext('2d');
-  c.fillStyle = '#fff'; c.fillRect(0, 0, TEX, TEX);
-  c.strokeStyle = '#a8a8a8'; c.lineWidth = 2;
-  for (let k = -TEX; k < TEX; k += 12) { c.beginPath(); c.moveTo(k, TEX); c.lineTo(k + TEX, 0); c.stroke(); }
+  poses = D.scans.map((s) => {
+    let last = null; const out = [];
+    for (const fr of s.frames) { if (fr.ok || !last) last = { R: mul(centring(fr.t), fr.R), d: Math.hypot(...fr.t) }; out.push(last); }
+    return out;
+  });
+  // display range of the heat; the threshold is a placeholder until the pipeline has a calibrated one
+  lo = D.heat.median; hi = D.heat.max; tau = lo + 0.6 * (hi - lo);
+  const ds = poses.flat().map((p) => p.d).sort((a, b) => a - b), dmed = ds[ds.length >> 1];
+  zoom = 0.8 * D.camera.height * dmed / (D.camera.fx * Math.hypot(D.brick.width, D.brick.width, D.brick.height));
+  const names = D.scans.flatMap((s) => s.marks.flatMap((m) => [m.photo, m.heat]));
+  await Promise.all(names.map((n) => new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(images[n] = im); im.onerror = bad; im.src = REPLAY + n; })));
+  $('source').textContent = `data: replay of ${D.scans.length} recorded scans · heat ${D.key}`;
 }
 
-const views = { tex: {}, ano: {} };     // kind → face → 2d context
+// ───────────────────────── maps: atlases → faces ─────────────────────────
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+let atlasPhoto, atlasHeat, hatch;
+const views = { tex: {}, ano: {} };          // kind → face → 2d context
 const worlds = [];
+let stats = { max: NaN, coverage: 0 };
+
 function buildWorld(el, kind) {
-  el.innerHTML = '<div class="orbit"></div><div class="cube"></div><div class="cam"></div>';
-  const cube = el.querySelector('.cube');
+  el.innerHTML = '';
+  const faces = {};
   for (const f of FACES) {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = TEX; cv.className = 'face f-' + f;
-    cube.appendChild(cv);
-    views[kind][f] = cv.getContext('2d');
+    const q = D.faces[f], cv = mkCanvas(q.w * K, q.h * K);
+    cv.className = 'face'; cv.style.width = q.w + 'px'; cv.style.height = q.h + 'px';
+    el.appendChild(cv); faces[f] = cv; views[kind][f] = cv.getContext('2d');
   }
-  worlds.push({ el, cube, cam: el.querySelector('.cam') });
+  worlds.push({ el, faces });
 }
 
-function drawFace(kind, f) {
-  const c = views[kind][f];
-  c.fillStyle = '#fff'; c.fillRect(0, 0, TEX, TEX);
-  for (let i = 0; i < G * G; i++) {
-    const x = (i % G) * CS, y = Math.floor(i / G) * CS;
-    if (!seen[f][i]) { c.drawImage(hatch, x, y, CS, CS, x, y, CS, CS); continue; }
-    if (kind === 'tex') {
-      if (tex[f]) {
-        const sw = (tex[f].videoWidth || tex[f].width) / G, sh = (tex[f].videoHeight || tex[f].height) / G;
-        c.filter = 'grayscale(1)';
-        c.drawImage(tex[f], (i % G) * sw, Math.floor(i / G) * sh, sw, sh, x, y, CS, CS);
-        c.filter = 'none';
+/** Show the maps as they were at one moment of the replay (null = nothing seen yet). */
+let shown;
+function showMark(m) {
+  if (m === shown) return; shown = m;
+  const cp = atlasPhoto.getContext('2d', { willReadFrequently: true }), ch = atlasHeat.getContext('2d', { willReadFrequently: true });
+  cp.clearRect(0, 0, NX, NY); ch.clearRect(0, 0, NX, NY);
+  if (m) { cp.filter = 'grayscale(1) brightness(1.9) contrast(1.1)'; cp.drawImage(images[m.photo], 0, 0); cp.filter = 'none'; ch.drawImage(images[m.heat], 0, 0); }
+  const P = cp.getImageData(0, 0, NX, NY).data, H = ch.getImageData(0, 0, NX, NY).data;
+  let seenAll = 0, areaAll = 0, gmax = NaN;
+  for (const f of FACES) {
+    const q = D.faces[f], [x0, y0] = q.rect, t = views.tex[f], a = views.ano[f], W = q.w * K, Hh = q.h * K;
+    t.fillStyle = hatch; t.fillRect(0, 0, W, Hh); t.drawImage(atlasPhoto, x0, y0, q.w, q.h, 0, 0, W, Hh);
+    a.fillStyle = '#fff'; a.fillRect(0, 0, W, Hh);
+    for (let cy = 0; cy < q.h; cy += CELL) for (let cx = 0; cx < q.w; cx += CELL) {
+      const cw = Math.min(CELL, q.w - cx), chh = Math.min(CELL, q.h - cy); let seen = 0, n = 0, sum = 0;
+      for (let y = cy; y < cy + chh; y++) for (let x = cx; x < cx + cw; x++) {
+        const i = ((y0 + y) * NX + x0 + x) * 4; if (P[i + 3]) seen++; if (H[i]) { n++; sum += H[i]; }
       }
-    } else {
-      const s = score[f][i];
-      if (Number.isNaN(s)) { c.fillStyle = '#d9d9d9'; c.fillRect(x, y, CS, CS); continue; }
-      c.fillStyle = '#000';
-      c.beginPath(); c.arc(x + CS / 2, y + CS / 2, CS * 0.6 * Math.sqrt(clamp(s, 0, 1)), 0, 6.2832); c.fill();
-      if (s >= TAU) { c.lineWidth = 2; c.strokeStyle = '#000'; c.strokeRect(x + 1, y + 1, CS - 2, CS - 2); }
+      seenAll += seen; areaAll += cw * chh;
+      const X = cx * K, Y = cy * K, w = cw * K, h = chh * K;
+      if (seen * 2 < cw * chh) { a.fillStyle = hatch; a.fillRect(X, Y, w, h); continue; }
+      if (n * 2 < cw * chh) { a.fillStyle = '#d9d9d9'; a.fillRect(X, Y, w, h); continue; }
+      const v = sum / n / 255, s = clamp((v - lo) / (hi - lo), 0, 1);
+      if (!(gmax >= v)) gmax = v;
+      a.fillStyle = '#000'; a.beginPath(); a.arc(X + w / 2, Y + h / 2, Math.min(w, h) * 0.62 * Math.sqrt(s), 0, 6.2832); a.fill();
+      if (v >= tau) { a.lineWidth = 2; a.strokeStyle = '#000'; a.strokeRect(X + 1, Y + 1, w - 2, h - 2); }
     }
   }
+  stats = { max: gmax, coverage: areaAll ? seenAll / areaAll : 0 };
+  drawNet($('netTex'), 'tex'); drawNet($('netAno'), 'ano');
 }
 
-// unfolded nets:      [top]
-//               [left][front][right][back]
-//                     [bottom]
-const NET_POS = { top: [1, 0], left: [0, 1], front: [1, 1], right: [2, 1], back: [3, 1], bottom: [1, 2] };
+/** Unfolded maps, in the layout of the atlas: walls round the stud face, hollow face on the right. */
 function drawNet(cv, kind) {
-  const c = cv.getContext('2d'), o = 2, n = (cv.width - 2 * o) / 4;
-  c.clearRect(0, 0, cv.width, cv.height);
-  FACES.forEach((f, k) => {
-    const [gx, gy] = NET_POS[f];
-    c.drawImage(views[kind][f].canvas, o + gx * n, o + gy * n, n, n);
-    c.lineWidth = 2; c.strokeStyle = '#000'; c.strokeRect(o + gx * n, o + gy * n, n, n);   // shared edges coincide exactly
-    c.font = 'italic 22px LM, serif'; c.fillStyle = '#000';
-    const lx = o + gx * n + (f === 'top' || f === 'bottom' ? n + 8 : 6), ly = o + gy * n + (f === 'top' || f === 'bottom' ? 26 : -8);
-    c.fillText('F', lx, ly); c.font = '15px LM, serif'; c.fillText(String(k + 1), lx + 13, ly + 5);
-  });
+  const o = 2, k = 2; cv.width = NX * k + 2 * o; cv.height = NY * k + 2 * o;
+  const c = cv.getContext('2d');
+  for (const f of FACES) {
+    const q = D.faces[f], [x0, y0] = q.rect;
+    c.drawImage(views[kind][f].canvas, o + x0 * k, o + y0 * k, q.w * k, q.h * k);
+    c.lineWidth = 2; c.strokeStyle = '#000'; c.strokeRect(o + x0 * k, o + y0 * k, q.w * k, q.h * k);   // shared edges coincide exactly
+  }
 }
 
-// ───────────────────────── statistics + decision ─────────────────────────
-let stats = { max: NaN, coverage: 0 };
-function updateStats() {
-  let totSeen = 0, gMax = NaN;
-  for (const f of FACES) for (let i = 0; i < G * G; i++) {
-    totSeen += seen[f][i];
-    const s = score[f][i];
-    if (!Number.isNaN(s) && !(gMax >= s)) gMax = s;
-  }
-  stats = { max: gMax, coverage: totSeen / (6 * G * G) };
-}
-const verdict = () => (stats.max >= TAU ? 'defect' : 'clean');
+const verdict = () => (stats.max >= tau ? 'defect' : 'clean');
 const instruction = (v) => $(v === 'defect' ? 'instrDefect' : 'instrClean').value.trim();
 
-// ───────────────────────── simulator (stand-in for the real pipeline) ─────────────────────────
-function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-
-const SAMPLES = {
-  1: { name: '1 (defect on hidden face)', defects: { bottom: ['stain', 'scratch'] } },
-  2: { name: '2 (defect on side face)', defects: { right: ['scratch'] } },
-  3: { name: '3 (clean)', defects: {} },
-};
-let truth = {};       // face → Float32Array of simulated anomaly scores
-function buildSample(id) {
-  const R = rng(1000 + id * 77);
-  FACES.forEach((f, k) => {
-    const cv = document.createElement('canvas'); cv.width = cv.height = TEX;
-    const c = cv.getContext('2d');
-    const mk = document.createElement('canvas'); mk.width = mk.height = TEX;
-    const m = mk.getContext('2d');
-    // moulded-plastic look: flat grey, grain, bevel, stencilled face number, fiducials
-    c.fillStyle = '#cdcdcd'; c.fillRect(0, 0, TEX, TEX);
-    const im = c.getImageData(0, 0, TEX, TEX);
-    for (let p = 0; p < im.data.length; p += 4) { const d = (R() - 0.5) * 22; im.data[p] += d; im.data[p + 1] += d; im.data[p + 2] += d; }
-    c.putImageData(im, 0, 0);
-    c.lineWidth = 10; c.strokeStyle = 'rgba(0,0,0,.18)'; c.strokeRect(5, 5, TEX - 10, TEX - 10);
-    c.fillStyle = 'rgba(0,0,0,.72)'; c.font = 'bold 120px Consolas, monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(String(k + 1), TEX / 2, TEX / 2 + 6);
-    c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 2;
-    for (const [x, y] of [[28, 28], [TEX - 28, 28], [28, TEX - 28], [TEX - 28, TEX - 28]]) {
-      c.beginPath(); c.moveTo(x - 9, y); c.lineTo(x + 9, y); c.moveTo(x, y - 9); c.lineTo(x, y + 9); c.stroke();
-    }
-    for (const kind of (SAMPLES[id].defects[f] || [])) {
-      for (const [ctx, col] of [[c, 'rgba(10,10,10,.85)'], [m, '#fff']]) {
-        const r2 = rng(id * 31 + k * 7 + kind.length);       // same shape on texture and mask
-        ctx.fillStyle = ctx.strokeStyle = col;
-        if (kind === 'scratch') {
-          ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath();
-          let x = 40 + r2() * 30, y = 60 + r2() * 40; ctx.moveTo(x, y);
-          for (let s = 0; s < 6; s++) { x += 22 + r2() * 14; y += (r2() - 0.3) * 34; ctx.lineTo(x, y); }
-          ctx.stroke();
-        } else {
-          const cx = 150 + r2() * 40, cy = 170 + r2() * 30;
-          for (let b = 0; b < 14; b++) { ctx.beginPath(); ctx.arc(cx + (r2() - 0.5) * 50, cy + (r2() - 0.5) * 40, 8 + r2() * 14, 0, 6.2832); ctx.fill(); }
-        }
-      }
-    }
-    Inspect.setTexture(f, cv);
-    // simulated anomaly scores: background noise + response where the defect mask is
-    const md = m.getImageData(0, 0, TEX, TEX).data, raw = new Float32Array(G * G);
-    for (let i = 0; i < G * G; i++) {
-      let a = 0; const x0 = (i % G) * CS, y0 = Math.floor(i / G) * CS;
-      for (let y = y0; y < y0 + CS; y++) for (let x = x0; x < x0 + CS; x++) a += md[(y * TEX + x) * 4 + 3];
-      a /= CS * CS * 255;
-      raw[i] = 0.04 + 0.13 * R() + (a > 0.01 ? 0.4 + 0.55 * Math.min(1, a * 2.5) : 0);
-    }
-    const out = new Float32Array(G * G);                    // light blur: detectors respond around a defect too
-    for (let i = 0; i < G * G; i++) {
-      const cx = i % G, cy = Math.floor(i / G); let acc = 0, n = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= G || y >= G) continue; acc += raw[y * G + x]; n++;
-      }
-      out[i] = clamp(0.7 * raw[i] + 0.3 * acc / n, 0, 0.99);
-    }
-    truth[f] = out;
-  });
-  $('sampleName').textContent = SAMPLES[id].name;
-}
-
-// reveal order o ∈ (0,1] of every cell within its scan
-const order1 = {}, order2 = new Float32Array(G * G);
-FACES.slice(0, 4).forEach((f, k) => {           // side faces: the sweep travels column by column around the cube
-  order1[f] = new Float32Array(G * G);
-  for (let i = 0; i < G * G; i++) order1[f][i] = (k * 90 + 90 * ((i % G) + 1) / G) / 360;
-});
-order1.top = new Float32Array(G * G);           // top face: radial sweep following the camera azimuth
-for (let i = 0; i < G * G; i++) {
-  const x = (i % G) + 0.5 - G / 2, z = Math.floor(i / G) + 0.5 - G / 2;
-  order1.top[i] = Math.max(0.004, (((Math.atan2(x, z) * 180 / Math.PI + 45) % 360 + 360) % 360) / 360);
-}
-for (let i = 0; i < G * G; i++) {               // hidden face: serpentine raster, no rotation
-  const r = Math.floor(i / G), c = i % G;
-  order2[i] = (r * G + (r % 2 ? G - 1 - c : c) + 1) / (G * G);
-}
-const LAG = 0.07;                               // inference trails acquisition
-function simScan(f, order, p) {
-  const pe = p * (1 + LAG);
-  for (let i = 0; i < G * G; i++) {
-    if (order[i] <= pe) Inspect.reveal(f, i);
-    if (order[i] <= pe - LAG) Inspect.setScore(f, i, truth[f][i]);
-  }
-}
-function simApply(stage, p) {
-  if (stage === 1) for (const f in order1) simScan(f, order1[f], p);
-  if (stage === 3) simScan('bottom', order2, p);
-}
-
 // ───────────────────────── sequencing ─────────────────────────
-let stage = 0, prog = 1, running = false, auto = false, autoWait = 0;
-let sample = 1, t0 = null;
-let yaw = -32, pitch = -26, follow = true, dragging = null;
+let stage = 0, prog = 1, running = false, auto = false, autoWait = 0, t0 = null;
+let U = I3, dragging = null;                  // extra rotation added by dragging, on top of the tracked pose
+const nFrames = (s) => (D.scans[s] ? D.scans[s].frames.length : 0);
+const duration = (k) => [0, nFrames(0) / 30, 2.6, nFrames(1) / 30, 1.6, 0.4][k] || 0.01;
 
-function start(k) { stage = k; prog = 0; running = true; if (t0 === null) t0 = performance.now(); }
+function start(k) { stage = k; prog = 0; running = true; if (t0 === null) t0 = performance.now(); if (k === 1 || k === 3) U = I3; }   // a scan starts on the tracked pose
 function advance() {
-  if (running) { prog = 1; simApply(stage, 1); running = false; return; }
+  if (!D) return;
+  if (running) { prog = 1; running = false; return; }
   if (stage < STAGES.length - 1) start(stage + 1);
 }
-function jump(k) {
-  resetMaps();
-  for (let s = 1; s <= k; s++) simApply(s, 1);
-  stage = k; prog = 1; running = false;
-}
-function reset() { jump(0); t0 = null; auto = false; yaw = -32; pitch = -26; follow = true; }
-
+function jump(k) { stage = k; prog = 1; running = false; }
+function reset() { jump(0); t0 = null; auto = false; U = I3; }
 function tick(dt) {
   if (running) {
-    prog = Math.min(1, prog + dt / DURATION[stage]);
-    simApply(stage, prog);
+    prog = Math.min(1, prog + dt / duration(stage));
     if (prog >= 1) { running = false; autoWait = 0.7; }
   } else if (auto && stage < STAGES.length - 1) {
     autoWait -= dt; if (autoWait <= 0) start(stage + 1);
   }
-  if (follow && !dragging && stage === 1 && running) {
-    const target = -(-45 + 360 * prog) - 28;
-    yaw += (target - yaw) * Math.min(1, dt * 3);
+}
+
+/** What the replay shows at (stage, prog): the maps' moment, the pose, the frame index. */
+function current() {
+  const scanOf = { 1: 0, 3: 1 }[stage], last = (s) => { const m = D.scans[s] && D.scans[s].marks; return m && m.length ? m[m.length - 1] : null; };
+  if (scanOf !== undefined && D.scans[scanOf]) {
+    const n = nFrames(scanOf), k = Math.min(n - 1, Math.floor(prog * n)), marks = D.scans[scanOf].marks;
+    let m = scanOf ? last(0) : null;
+    for (const c of marks) { if (c.frame <= k) m = c; else break; }
+    return { mark: m, pose: poses[scanOf][k], frame: k, n };
   }
-  if (follow && !dragging && (stage === 2 || stage === 3)) pitch += (-38 - pitch) * Math.min(1, dt * 2);
+  if (stage === 0) return { mark: null, pose: poses[0][0] };
+  if (stage === 2 && poses[1]) {
+    const a = poses[0][poses[0].length - 1], b = poses[1][0], p = ease(prog);
+    return { mark: last(0), pose: { R: fromQuat(slerp(toQuat(a.R), toQuat(b.R), p)), d: a.d + (b.d - a.d) * p } };
+  }
+  const s = poses[1] ? 1 : 0;
+  return { mark: last(s), pose: poses[s][poses[s].length - 1] };
 }
 
 // ───────────────────────── rendering ─────────────────────────
-let S = 260;
+let persp = 1000;
 function render() {
-  let any = false;
-  for (const f of FACES) if (dirty[f]) { drawFace('tex', f); drawFace('ano', f); dirty[f] = false; any = true; }
-  if (any) { drawNet($('netTex'), 'tex'); drawNet($('netAno'), 'ano'); updateStats(); }
+  if (!D) return;
+  const cur = current();
+  showMark(cur.mark);
 
-  // cube pose: flipped about the left–right axis during stage 2, stays flipped afterwards
-  const fp = stage > 2 ? 1 : stage === 2 ? ease(prog) : 0;
-  const lift = stage === 2 ? Math.sin(Math.PI * prog) * S * 0.45 : 0;
-  const theta = -45 + 360 * prog, R = S * 0.95, camY = -S * 0.65;
-  const bill = `rotateY(${-yaw}deg) rotateX(${-pitch}deg)`;
-  for (const w of worlds) {
-    w.el.style.transform = `rotateX(${pitch}deg) rotateY(${yaw}deg)`;
-    w.cube.style.transform = `translateY(${-lift}px) rotateX(${180 * fp}deg)`;
-    w.el.classList.toggle('scanning', stage === 1 && running);
-    w.el.classList.toggle('scanning2', stage === 3 && running);
-    w.cam.style.transform = stage === 3
-      ? `translateY(${-R * 1.15}px) ${bill}`
-      : `translateY(${camY}px) rotateY(${theta}deg) translateZ(${R}px) rotateY(${-theta}deg) ${bill}`;
+  // bricks: every face is placed from the tracked pose, in the camera's own perspective
+  const R = mul(U, cur.pose.R), d = cur.pose.d;
+  for (const f of FACES) {
+    const q = D.faces[f], X = mv(R, q.du), Y = mv(R, q.dv), N = mv(R, q.normal), T = mv(R, q.origin), C = mv(R, q.centre);
+    const vis = N[0] * C[0] + N[1] * C[1] + N[2] * (C[2] + d) < 0;
+    const m = `matrix3d(${X[0]},${X[1]},${-X[2]},0,${Y[0]},${Y[1]},${-Y[2]},0,${N[0]},${N[1]},${-N[2]},0,${T[0]},${T[1]},${persp - T[2] - d},1)`;
+    for (const w of worlds) { const el = w.faces[f]; el.style.display = vis ? '' : 'none'; if (vis) el.style.transform = m; }
   }
 
   // decision: the chosen instruction is highlighted
@@ -279,13 +209,14 @@ function render() {
   $('instrClean').parentElement.classList.toggle('picked', decided && v === 'clean');
 
   // status line + timer
-  const pct = (100 * stats.coverage).toFixed(1);
+  const pct = (100 * stats.coverage).toFixed(1), fr = cur.frame === undefined ? '' : `frame ${String(cur.frame + 1).padStart(3)}/${cur.n} · `;
+  const sStar = Number.isNaN(stats.max) ? '—' : stats.max.toFixed(2);
   const msg = [
-    'ready — cube on pad',
-    `scan 1/2 · camera azimuth ${String(Math.round(theta + 45)).padStart(3)}° · coverage ${pct} %`,
+    'ready',
+    `scan 1/2 · ${fr}distance ${d.toFixed(0)} mm · coverage ${pct} % · max A ${sStar}`,
     `π0.5 ← “${FLIP_INSTRUCTION}”`,
-    `scan 2/2 · hidden face only · coverage ${pct} %`,
-    `decision · s* = max A = ${Number.isNaN(stats.max) ? '—' : stats.max.toFixed(2)} ${stats.max >= TAU ? '≥' : '<'} τ = ${TAU.toFixed(2)}${decided ? ' → ' + v : ''}`,
+    `scan 2/2 · ${fr}distance ${d.toFixed(0)} mm · coverage ${pct} % · max A ${sStar}`,
+    `decision · s* = max A = ${sStar} ${stats.max >= tau ? '≥' : '<'} τ = ${tau.toFixed(2)}${decided ? ' → ' + v : ''}`,
     `π0.5 ← “${instruction(v)}”`,
   ][stage];
   $('status').textContent = `step ${stage}/${STAGES.length - 1} · ${msg}${running ? '' : stage ? ' · done' : ''}`;
@@ -297,19 +228,20 @@ function render() {
 // ───────────────────────── layout + input ─────────────────────────
 function layout() {
   const H = 900, W = Math.max(1500, H * innerWidth / innerHeight);
-  const k = Math.min(innerHeight / H, innerWidth / W);
   const st = $('stage');
-  st.style.width = W + 'px'; st.style.transform = `scale(${k})`;
-  S = clamp(Math.min($('cubes').clientWidth / 2 / 1.85, document.querySelector('.scene').clientHeight / 2.1), 150, 340);
-  st.style.setProperty('--s', S + 'px');
+  st.style.width = W + 'px'; st.style.transform = `scale(${Math.min(innerHeight / H, innerWidth / W)})`;
+  if (!D) return;
+  const sc = document.querySelector('.scene'), side = Math.min(sc.clientHeight, sc.clientWidth);
+  persp = D.camera.fx * (side / D.camera.height) * zoom;       // the camera's focal length, in scene pixels
+  for (const s of document.querySelectorAll('.scene')) s.style.perspective = persp + 'px';
 }
 
 function bind() {
   for (const sc of document.querySelectorAll('.scene')) {
-    sc.addEventListener('pointerdown', (e) => { dragging = { x: e.clientX, y: e.clientY }; follow = false; sc.setPointerCapture(e.pointerId); });
+    sc.addEventListener('pointerdown', (e) => { dragging = { x: e.clientX, y: e.clientY }; sc.setPointerCapture(e.pointerId); });
     sc.addEventListener('pointermove', (e) => {
       if (!dragging) return;
-      yaw += (e.clientX - dragging.x) * 0.4; pitch = clamp(pitch - (e.clientY - dragging.y) * 0.4, -89, 89);
+      U = mul(mul(rotX((e.clientY - dragging.y) * 0.007), rotY(-(e.clientX - dragging.x) * 0.007)), U);
       dragging = { x: e.clientX, y: e.clientY };
     });
     const up = () => { dragging = null; };
@@ -325,29 +257,28 @@ function bind() {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === ' ' || k === 'arrowright' || k === 'pagedown') { e.preventDefault(); advance(); }
-    else if (k === 'arrowleft' || k === 'pageup') { e.preventDefault(); jump(Math.max(0, running ? stage - 1 : stage - 1)); }
+    else if (k === 'arrowleft' || k === 'pageup') { e.preventDefault(); jump(Math.max(0, stage - 1)); }
     else if (k === 'r') reset();
     else if (k === 'a') { auto = !auto; autoWait = 0; }
-    else if (k === 'v') follow = !follow;
+    else if (k === 'v') U = I3;
     else if (k === 'f') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
-    else if (k === '1' || k === '2' || k === '3') { sample = +k; buildSample(sample); reset(); }
   });
   addEventListener('resize', layout);
 }
 
 // ───────────────────────── boot ─────────────────────────
-buildWorld($('worldTex'), 'tex');
-buildWorld($('worldAno'), 'ano');
-resetMaps();
-buildSample(sample);
-bind();
-layout();
-let last = performance.now();
-function frame(now) {
-  tick(Math.min(0.1, (now - last) / 1000)); last = now;
-  render();
+bind(); layout();
+$('status').textContent = 'loading replay…';
+load().then(() => {
+  atlasPhoto = mkCanvas(NX, NY); atlasHeat = mkCanvas(NX, NY);
+  const h = mkCanvas(12, 12), c = h.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, 12, 12); c.strokeStyle = '#a8a8a8'; c.lineWidth = 1.5;
+  for (const k of [-12, 0, 12]) { c.beginPath(); c.moveTo(k, 12); c.lineTo(k + 12, 0); c.stroke(); }
+  hatch = c.createPattern(h, 'repeat');
+  buildWorld($('worldTex'), 'tex'); buildWorld($('worldAno'), 'ano');
+  layout();
+  let last = performance.now();
+  const frame = (now) => { tick(Math.min(0.1, (now - last) / 1000)); last = now; render(); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-if (document.fonts) document.fonts.ready.then(() => { for (const f of FACES) dirty[f] = true; });
+}).catch((err) => { $('status').textContent = 'no replay data in data/replay/ — build it with tools/build_replay.py (see README)'; console.error(err); });
 })();

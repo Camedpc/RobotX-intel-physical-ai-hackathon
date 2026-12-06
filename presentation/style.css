@@ -9,7 +9,6 @@
   --paper: #fff;
   --rule: #000;
   --faint: #8a8a8a;
-  --s: 260px;                 /* cube edge, set from JS */
   --mono: "Latin Modern Mono", "CMU Typewriter Text", Consolas, "Courier New", monospace;
 }
 
@@ -59,22 +58,10 @@ textarea:focus { box-shadow: inset 0 0 0 1px var(--ink); }
 .cubes { display: flex; justify-content: space-evenly; flex: 1 1 0; min-height: 0; }
 figure { margin: 0; flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; }
 figcaption { font-size: 19px; position: relative; z-index: 2; }
-.scene { flex: 1 1 0; min-height: 0; perspective: 1500px; position: relative; cursor: grab; touch-action: none; user-select: none; }
+.scene { flex: 1 1 0; min-height: 0; perspective: 1500px; overflow: hidden; position: relative; cursor: grab; touch-action: none; user-select: none; }
 .scene:active { cursor: grabbing; }
-.world, .cube { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
-.face { position: absolute; left: calc(var(--s) / -2); top: calc(var(--s) / -2); width: var(--s); height: var(--s); backface-visibility: hidden;
-  outline: 2px solid var(--ink); outline-offset: -1px; }   /* edges drawn once, and they cover the seams between faces */
-.f-front  { transform: translateZ(calc(var(--s) / 2)); }
-.f-right  { transform: rotateY(90deg) translateZ(calc(var(--s) / 2)); }
-.f-back   { transform: rotateY(180deg) translateZ(calc(var(--s) / 2)); }
-.f-left   { transform: rotateY(-90deg) translateZ(calc(var(--s) / 2)); }
-.f-top    { transform: rotateX(90deg) translateZ(calc(var(--s) / 2)); }
-.f-bottom { transform: rotateX(-90deg) translateZ(calc(var(--s) / 2)); }
-.orbit { position: absolute; width: calc(var(--s) * 1.9); height: calc(var(--s) * 1.9); left: calc(var(--s) * -.95); top: calc(var(--s) * -.95);
-  transform: translateY(calc(var(--s) * -.65)) rotateX(90deg); border: 1px dashed var(--ink); border-radius: 50%; opacity: 0; transition: opacity .3s; }
-.cam { position: absolute; width: 22px; height: 22px; left: -11px; top: -11px; background: var(--ink); border: 2px solid var(--paper); outline: 1px solid var(--ink); opacity: 0; transition: opacity .3s; }
-.cam::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--paper); }
-.scanning .orbit, .scanning .cam, .scanning2 .cam { opacity: 1; }
+.world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+.face { position: absolute; left: 0; top: 0; transform-origin: 0 0; outline: 1.2px solid var(--ink); outline-offset: -.6px; }   /* placed by matrix3d from the tracked pose */
 
 .caption { font-size: 17px; text-align: center; margin: 6px 0 8px; }
 #status { font-family: var(--mono); font-size: 16px; display: block; margin-top: 3px; min-height: 18px; }

@@ -8,7 +8,7 @@ Static page, no build step, no network needed (fonts are vendored).
 
 ```text
 python -m http.server 8931 --bind 127.0.0.1 --directory presentation
-# then open http://127.0.0.1:8931/   (opening index.html directly also works)
+# then open http://127.0.0.1:8931/   (it must be served: the page reads the replay files)
 ```
 
 Press `F` for fullscreen. The layout keeps a fixed height and stretches to the
@@ -32,20 +32,30 @@ screen's aspect ratio, so it fills an ultrawide display.
 | `←` | back one step |
 | `R` | reset (also resets the 4:00 timer) |
 | `A` | auto-run all steps |
-| `V` | view follows the scan / free view (dragging switches to free view) |
-| `1` `2` `3` | simulated sample: hidden-face defect, side defect, clean |
+| `V` | drop the rotation added by dragging: back to the tracked pose |
 | `F` | fullscreen |
 
-## Data
+## Data: replay of real scans
 
-Everything shown today is **simulated** (procedural textures and scores, labelled
-"data: simulation" in the header). The page is driven through a small API, which is
-where the real pipeline plugs in later:
+The page plays back `presentation/data/replay/` (not in git: `data/` is ignored). It holds, for two recorded scans
+(before and after the flip), the brick pose in every frame and the six-face maps as known "so far" every 3 frames.
 
-```js
-Inspect.setTexture(face, imageOrCanvasOrVideo)  // face: front,right,back,left,top,bottom
-Inspect.reveal(face, i)                         // cell i of the 16×16 grid was observed
-Inspect.setScore(face, i, s)                    // anomaly score in [0,1]
+- The bricks are drawn from the tracked pose (`poses.npz`: rotation and distance, the brick kept at the centre of the
+  view), with the wrist camera's focal length. Frames without a trusted pose keep the last one. Dragging adds a rotation
+  on top; each scan starts again on the tracked pose.
+- The maps are painted by `unfold6.py`'s method (same texels, visibility tests and fusion), redone on the frames seen
+  so far. The second scan only fills the faces the first one left unpainted. The flip between the two scans is an
+  interpolation between the last pose of scan 1 and the first of scan 2, not a recording.
+- The anomaly threshold `τ` on the page is a display placeholder (60 % of the way from the median to the highest heat):
+  the pipeline has no calibrated threshold yet.
+
+Build it (needs a checkout with `perception/robot/traj`, and scan folders that hold `sweep_wrist.mp4`, `poses.npz`
+from `poses_any.py` and `heat_KEY.npz` from `heat_ov.py`):
+
+```text
+python presentation/tools/build_replay.py --perception REPO --scan1 SCAN_BEFORE_FLIP --scan2 SCAN_AFTER_FLIP --key r18 --check
 ```
+
+About 70 s for two 200-frame scans on a laptop. `--check` compares the final maps of scan 1 with `unfold6.unfold()`.
 
 Fonts: Latin Modern (GUST Font License), from the latex-css project.
