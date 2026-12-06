@@ -31,7 +31,7 @@ screen's aspect ratio, so it fills an ultrawide display.
 | Key | Action |
 | --- | --- |
 | `Space` / `→` | start the next step (or finish the running one) |
-| `←` | back one step |
+| `←` | back one step (from the first step: back to the opening slide) |
 | `R` | reset (also resets the 4:00 timer) |
 | `A` | auto-run all steps |
 | `V` | back to the tracked pose (drops the dragged rotation and the default view) |

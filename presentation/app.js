@@ -196,7 +196,11 @@ const nFrames = (s) => (D.scans[s] ? D.scans[s].frames.length : 0);
 const duration = (k) => [0, nFrames(0) / 30, 2.6, nFrames(1) / 30, 1.6, 0.4][k] || 0.01;
 
 function start(k) { stage = k; prog = 0; running = true; if (t0 === null) t0 = performance.now(); if (k === 1 || k === 3) { U = I3; free = false; } }   // a scan starts on the tracked pose
+// opening slide: shown first, unless the page is reached from the slide deck, which has its own title
+let titleOn = !/slides\.html/.test(document.referrer);
+function setTitle(on) { titleOn = on; $('title').classList.toggle('off', !on); }
 function advance() {
+  if (titleOn) { setTitle(false); return; }
   if (!ready) return;                       // keys pressed while the replay is still loading are ignored
   if (running) { prog = 1; running = false; return; }
   if (stage < STAGES.length - 1) start(stage + 1);
@@ -307,12 +311,14 @@ function bind() {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === ' ' || k === 'arrowright' || k === 'pagedown') { e.preventDefault(); advance(); }
-    else if (k === 'arrowleft' || k === 'pageup') { e.preventDefault(); jump(Math.max(0, stage - 1)); }
+    else if (k === 'arrowleft' || k === 'pageup') { e.preventDefault(); if (stage === 0 && !running) setTitle(true); else jump(Math.max(0, stage - 1)); }
     else if (k === 'r') reset();
     else if (k === 'a') { auto = !auto; autoWait = 0; }
     else if (k === 'v') { U = I3; free = false; }
     else if (k === 'f') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
   });
+  $('title').addEventListener('click', () => setTitle(false));
+  setTitle(titleOn);
   addEventListener('resize', layout);
 }
 
