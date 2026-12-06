@@ -19,6 +19,10 @@ view in the middle and a status bar below:
   * Paint [P]: shows the objects in the masked view in their own colours, or repainted in the standard colours
     (every cube green, every bowl blue, shape and shading kept) so the VLA sees one colour per kind of object
   * Record: saves raw, tracked and masked videos to the output folder
+  * the top-right corner of the tracking view shows how many cubes are left in the initial (lavender) plate and outlines
+    that plate (perception.plate.PlateCounter; Calibrate [C] makes it look for the plate again)
+  * below it, the number of cubes in the work area (the middle of the table) with the area outlined; more than one turns it
+    red: "STOP" (perception.workarea.WorkAreaCounter, polygon from --work-area)
 
 `compose()` renders one window frame without touching any GUI, and `on_mouse` / `on_key` / `press`
 carry all the behaviour, so everything except `run()` can be driven from tests.
@@ -36,6 +40,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from perception.plate import PlateCount, PlateCounter
+from perception.workarea import WorkAreaCount, WorkAreaCounter
 from perception.tracking import (
     ColorBlobDetector, FastLocator, ObjectClass, Palette, SceneTracker, Selection, check_new_colour, draw_debug, hit_test,
     hue_name, load_roi, render, sample_colour,
@@ -97,6 +103,8 @@ class LiveApp:
         selection_path: str | Path | None = None,
         colours_path: str | Path | None = None,
         follow: bool = True,
+        plate_counter: PlateCounter | None = None,
+        work_area_counter: WorkAreaCounter | None = None,
     ):
         self.tracker, self.detector, self.worker = tracker, detector, worker
         self.roi_path = Path(roi_path) if roi_path else None
@@ -115,6 +123,14 @@ class LiveApp:
         self.camera = None  # the frame source, if it can lock exposure / white balance (RealSense)
         self.follower = FastLocator() if follow else None  # re-finds each visible cube's outline on every frame
         self.follow_ms = 0.0
+        self.plate_counter = plate_counter  # counts the cubes left in the initial plate; None = feature off
+        self.plate: PlateCount | None = None  # its newest result
+        self.plate_every = 3  # count on every 3rd camera frame (~10 ms each): the number changes slowly
+        self._plate_n = 0
+        self.work_area_counter = work_area_counter  # counts the cubes in the middle of the table; None = feature off
+        self.work_area: WorkAreaCount | None = None  # its newest result: `.too_many` is the stop signal
+        self._work_n = 0
+        self.work_area_every = 2  # every 2nd camera frame (~8 ms each); its stop flag needs 3 such updates in a row
         self._unlisted_frames = 0
         self.panel_open = False  # the Colours panel
         self.colour_picking = False  # waiting for a click on an object to learn its colour
@@ -243,6 +259,8 @@ class LiveApp:
             self.tracker.reset()  # calibration is done with a clear table: whatever was tracked before is stale
         if self.follower is not None:
             self.follower.reset()
+        if self.plate_counter is not None:
+            self.plate_counter.relocate()  # the plate may have been moved with the camera: find it again
         msg += "; tracking restarted"
         shifted = self.adapt_colours(color)
         if shifted:
@@ -286,6 +304,57 @@ class LiveApp:
         out = self.follower.refine(color, list(tracks))
         self.follow_ms = 0.9 * self.follow_ms + 0.1 * (time.perf_counter() - t0) * 1000 if self.follow_ms else (time.perf_counter() - t0) * 1000
         return out
+
+    def update_plate(self, color: np.ndarray, depth: np.ndarray | None = None, force: bool = False) -> None:
+        """Refresh the cubes-in-plate count (every `plate_every`-th call, or when forced)."""
+        if self.plate_counter is None:
+            return
+        self._plate_n += 1
+        if force or self.plate is None or self._plate_n % self.plate_every == 0:
+            self.plate = self.plate_counter.update(color, depth)
+
+    def update_work_area(self, color: np.ndarray, force: bool = False) -> None:
+        """Refresh the cubes-in-work-area count (every `work_area_every`-th call, or when forced)."""
+        if self.work_area_counter is None:
+            return
+        self._work_n += 1
+        if force or self.work_area is None or self._work_n % self.work_area_every == 0:
+            self.work_area = self.work_area_counter.update(color)
+
+    def _draw_work_area(self, view: np.ndarray) -> None:
+        """Outline the work area and write its cube count under the plate counter; red STOP when there are too many."""
+        res = self.work_area
+        if self.work_area_counter is None or res is None:
+            return
+        colour = (60, 60, 255) if res.too_many else (0, 220, 0)
+        if res.outline is not None:
+            cv2.polylines(view, [res.outline], True, colour, 2, cv2.LINE_AA)
+        for c in res.cubes:
+            x, y, w, h = c.bbox
+            cv2.rectangle(view, (x, y), (x + w, y + h), colour, 2)
+        scale = 0.9
+        (tw, _), _ = cv2.getTextSize(res.text, FONT, scale, 1)
+        _banner(view, res.text, (max(14, view.shape[1] - tw - 20), 76), WHITE if res.too_many else colour,
+                RED if res.too_many else (0, 0, 0), scale)
+
+    def _draw_plate(self, view: np.ndarray) -> None:
+        """Outline the plate and write how many cubes are left in it in the top-right corner."""
+        res = self.plate
+        if self.plate_counter is None or res is None:
+            return
+        if res.outline is not None:
+            cv2.polylines(view, [res.outline], True, (255, 160, 60), 2, cv2.LINE_AA)
+        if not res.plate_found:
+            s, colour = "Plate: not found", (160, 160, 160)
+        else:
+            s = f"Cubes in plate: {res.count}" if res.count else "Plate is EMPTY"
+            colour = (0, 255, 120) if res.count else ORANGE
+            if not res.reliable:
+                s += " (arm in the way)"
+                colour = (200, 200, 200)
+        scale = 0.9
+        (tw, _), _ = cv2.getTextSize(s, FONT, scale, 1)
+        _banner(view, s, (max(14, view.shape[1] - tw - 20), 34), colour, scale=scale)
 
     # Camera ------------------------------------------------------------------
 
@@ -709,6 +778,8 @@ class LiveApp:
         if rejected and (rejected >= 2 or not self._tracks) and self.tracker.table is not None:
             _banner(view_t, f"Depth: {rejected} object(s) dropped as 'too tall' - the table plane is probably wrong. "
                             "Draw the ROI on the table, then Calibrate [C]", (14, 66), RED)
+        self._draw_plate(view_t)
+        self._draw_work_area(view_t)
         if self.colour_picking:
             _banner(view_t, "Add colour: click the middle of an object of the new colour  |  Esc = cancel", (14, 30), ORANGE)
         if need_masked:
@@ -765,6 +836,8 @@ class LiveApp:
             for frame in source:
                 t_frame = time.perf_counter()
                 self._latest = (frame.color, frame.depth)
+                self.update_plate(frame.color, frame.depth)
+                self.update_work_area(frame.color)
                 if self.worker:
                     self.worker.submit(frame.color, frame.depth, frame.timestamp)
                     tracks = self.follow_tracks(frame.color, self.worker.snapshot)

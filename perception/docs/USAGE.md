@@ -18,7 +18,7 @@ Without installing, run everything with `PYTHONPATH=src` from the `perception` f
 **Check that it works (no camera needed):**
 
 ```bash
-PYTHONPATH=src:tests python -m unittest discover -s tests      # 254 tests, ~13 s
+PYTHONPATH=src:tests python -m unittest discover -s tests      # 287 tests, ~13 s
 ```
 
 **RealSense on macOS.** The verified setup is a D415 (firmware 5.15.1.55) on a **USB 3 cable** with the unofficial
@@ -218,6 +218,86 @@ app does (`perception.app.Worker`) if the display must not wait for it. Scripts 
 available. Other useful calls: `tracker.swap_ids("cube:1", "cube:2")` (fix a wrong guess between same-colour bricks),
 `tracker.reset()`, `Palette` for the colour list.
 
+## 8b. Cubes left in the plate
+
+`perception.plate` answers "is there still something to pick from the initial (lavender) plate?" from the overhead camera. It does
+not need the tracker. The number is approximate by design (two same-coloured bricks side by side may count as one); what is
+reliable is **zero versus not zero**.
+
+```python
+from perception.plate import PlateCounter
+
+counter = PlateCounter()                       # one per camera stream; keeps the plate position and a short history
+res = counter.update(frame.color, frame.depth) # depth (metres) is optional: it ignores a cube lifted above the plate
+res.count        # the stable count (use this); res.raw_count is this frame alone
+res.has_cubes    # plate found and at least one cube in it  -> keep picking
+res.is_empty     # plate found, nothing in it, and the last clear frames agree -> stop / switch
+res.reliable     # False while the arm or a hand covers the plate (count is then the last clear one)
+res.settled      # the recent clear frames agree with `count`
+res.cubes        # this frame's pieces: centroid, bbox, hue, area share
+```
+
+One image, no memory: `count_cubes_in_plate(img)`. Draw the result on a frame: `draw_plate(img, res)`.
+
+How it decides: the plate is the biggest pale lavender blob (found once and kept; `counter.relocate()` searches again, and it also
+searches again by itself after ~1.5 s if nothing plate-like is left where the plate was). Inside it, strongly saturated pixels are
+cubes, split by colour and by shape. If your plate is another colour, or the search picks the wrong thing, give it a polygon:
+`PlateConfig(plate_roi=load_roi("plate_roi.json"))` (same normalised format as `roi.json`); other limits are in `PlateConfig`.
+Cost: ~10 ms per frame at any resolution.
+
+- **Live app**: the top-right corner of the tracking view shows `Cubes in plate: N` (`Plate is EMPTY` at zero, `(arm in the way)`
+  while the arm covers the plate) and outlines the plate. It counts every 3rd frame. `Calibrate [C]` makes it find the plate again;
+  `--no-plate` turns it off, `--plate-roi PATH` sets the plate by hand.
+- **Command line**: `python scripts/count_plate.py frame.jpg | clip.mp4 | realsense [--show] [--save out.jpg]` prints the count and exits
+  with 0 = cubes left, 1 = empty, 2 = plate not found.
+
+Verified on the 11 recorded overhead episodes (3-5 bricks each): the stable count never flickered and never read zero while bricks
+were there; with the bricks painted out of a real frame it read zero.
+
+## 8c. Cubes in the work area (stop when there are several)
+
+`perception.workarea` counts the cubes in the middle of the table where the robot works. One cube there is normal (the one being
+inspected and sorted); more than `max_cubes` (default 1) means the manipulator should stop.
+
+```python
+from perception.workarea import WorkAreaConfig, WorkAreaCounter
+from perception.tracking import load_roi
+
+area = WorkAreaCounter(WorkAreaConfig(area=load_roi("work_area.json")))   # max_cubes=1 by default
+for frame in source:
+    res = area.update(frame.color)
+    if res.too_many:        # the stop signal: > max_cubes cubes in the area, for 3 frames in a row
+        robot.stop()        # it releases only after 8 frames at or below the limit
+    res.count               # stable number of cubes in the area; res.raw_count is this frame alone; res.cubes their boxes
+```
+
+One image, no memory: `count_cubes_in_work_area(img)` (`too_many` is then just `count > max_cubes`).
+
+**Set the area for your camera.** It is a polygon in normalised image coordinates; the built-in default is only a guess for a front
+view of the table. Click around the middle of the table with
+
+```bash
+python scripts/pick_roi.py realsense --out work_area.json
+```
+
+(`sudo env PYTHONPATH=...` for the RealSense on macOS, as for the other camera scripts). A cube counts when its centre is inside
+the polygon. Keep the polygon off the plates.
+
+How it decides: vividly coloured pieces over the whole frame are split by colour; pieces far bigger than a cube (the orange and cyan
+plates) and thin ones (the arm's red cables) are dropped; the rest are counted if their centre is in the area. A dark green cube
+and a pale cream one are both found. Cost: ~8 ms per frame.
+
+- **Live app**: under the plate counter, `Work area: N cube(s)` with the area outlined and a box on every cube; above the limit it
+  turns into a red `STOP: N cubes in the work area`. It runs on every 2nd frame. `--work-area PATH` (default `work_area.json` next
+  to the package, if it exists), `--max-cubes N`, `--no-work-area`. In code: `app.work_area.too_many`.
+- **Command line**: `python scripts/count_work_area.py frame.jpg | clip.mp4 | realsense [--work-area work_area.json] [--max-cubes N]
+  [--show] [--save out.jpg]`; exit code 0 = fine, 1 = too many.
+
+Known limits: two cubes of the **same colour touching** count as one (shape cannot tell them from one long brick; a pair of different
+colours is split); a cube lying on a plate of almost the same hue as itself (red on the orange plate) is not seen; a cube fully
+hidden by the arm is not counted. On the 11 recorded episodes it reads exactly one cube in every frame; with a second brick pasted
+in (apart or touching) it reads two and raises the stop signal.
+
 ## 9. Troubleshooting
 
 | Symptom | Likely cause and what to do |
@@ -242,10 +322,12 @@ available. Other useful calls: `tracker.swap_ids("cube:1", "cube:2")` (fix a wro
 | `scripts/render_tracking_video.py <video> --hackathon --roi roi.json --out out.mp4` | render a tracked + masked video with a per-track state timeline from a plain video (colour only) |
 | `scripts/pick_roi.py <source> --out roi.json` | click the table on one frame and save the ROI polygon |
 | `scripts/camera_selftest.py`, `scripts/camera_preview.py` | RealSense hardware check and a live colour + depth preview (need `sudo` on macOS) |
+| `scripts/count_plate.py <source>` | cubes left in the lavender plate (section 8b) |
+| `scripts/count_work_area.py <source>` | cubes in the work area; exit code 1 = too many, stop (section 8c) |
 | `scripts/analyze_recording.py`, `replay_recording.py`, `eval_recording.py` | section 7 |
 
 ## 11. Tests
 
-`PYTHONPATH=src:tests python -m unittest discover -s tests` runs 254 tests without a camera or a window: the detector and tracker on
+`PYTHONPATH=src:tests python -m unittest discover -s tests` runs 287 tests without a camera or a window: the detector and tracker on
 synthetic scenes, the live app's clicks and keys driven in code, a fake RealSense driver, record / replay / analysis round trips, and a
 real low-angle frame (`tests/fixtures/sideways_view.webp`). The real hardware path is exercised by using the app.

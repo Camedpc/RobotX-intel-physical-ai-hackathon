@@ -18,6 +18,9 @@ Toolbar (or the keyboard shortcut in brackets):
   Camera [L]        lock the RealSense's exposure / gain / white balance (press again for auto)
   Quit [Q]
 
+The top-right corner of the view counts the cubes left in the initial (lavender) plate (Calibrate [C] re-finds the plate), and
+under it the cubes in the work area, the middle of the table: more than --max-cubes (1) shows a red STOP.
+
 Source defaults to the RealSense camera; a video file or camera index also works.
 The ROI is saved to roi.json next to this package and loaded again on the next start.
 """
@@ -29,8 +32,10 @@ from itertools import islice
 from pathlib import Path
 
 from perception.app import LiveApp, Worker
+from perception.plate import PlateConfig, PlateCounter
 from perception.sources import exit_cleanly, open_source
-from perception.tracking import ColorBlobConfig, ColorBlobDetector, SceneTracker
+from perception.workarea import WorkAreaConfig, WorkAreaCounter
+from perception.tracking import ColorBlobConfig, ColorBlobDetector, SceneTracker, load_roi
 
 HERE = Path(__file__).resolve().parents[1]
 
@@ -56,6 +61,14 @@ def main() -> None:
     ap.add_argument("--exposure", type=float, help="RealSense only: fixed exposure in microseconds (locks the camera)")
     ap.add_argument("--gain", type=float, help="RealSense only: fixed gain (locks the camera)")
     ap.add_argument("--white-balance", type=float, help="RealSense only: fixed white balance in Kelvin (locks the camera)")
+    ap.add_argument("--no-plate", action="store_true", help="do not count the cubes left in the lavender plate")
+    ap.add_argument("--plate-roi", type=Path, default=None,
+                    help="JSON {\"roi\": [[x, y], ...]} (normalised) of the plate; default: find the lavender plate by colour")
+    ap.add_argument("--no-work-area", action="store_true", help="do not count the cubes in the work area (middle of the table)")
+    ap.add_argument("--work-area", type=Path, default=HERE / "work_area.json",
+                    help='JSON {"roi": [[x, y], ...]} (normalised) of the work area; made with pick_roi.py --out work_area.json. '
+                         "If the file does not exist a guess for a front camera view is used")
+    ap.add_argument("--max-cubes", type=int, default=1, help="more cubes than this in the work area shows STOP (default 1)")
     ap.add_argument("--max-frames", type=int, default=None, help="stop after N frames (for testing)")
     args = ap.parse_args()
 
@@ -63,9 +76,18 @@ def main() -> None:
     tracker = SceneTracker(detector)
     worker = Worker(tracker)
     worker.start()
+    plate = None
+    if not args.no_plate:
+        plate = PlateCounter(PlateConfig(plate_roi=load_roi(args.plate_roi) if args.plate_roi else None))
+    work = None
+    if not args.no_work_area:
+        wcfg = WorkAreaConfig(max_cubes=args.max_cubes)
+        if args.work_area.exists():
+            wcfg.area = load_roi(args.work_area)
+        work = WorkAreaCounter(wcfg)
     app = LiveApp(tracker, detector, worker, roi_path=args.roi, out_dir=args.out_dir,
                   fps=args.fps, max_width=args.max_width, mask_mode=args.mask, paint=args.paint, selection_path=args.selection,
-                  colours_path=args.colours)
+                  colours_path=args.colours, plate_counter=plate, work_area_counter=work)
     rs_kwargs = dict(width=args.width, height=args.height, fps=args.fps, reset=not args.no_reset,
                      exposure_us=args.exposure, gain=args.gain, white_balance=args.white_balance,
                      lock_after_frames=int(1.5 * args.fps) if args.lock_camera else None)

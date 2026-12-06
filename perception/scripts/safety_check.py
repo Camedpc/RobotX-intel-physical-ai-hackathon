@@ -1,5 +1,5 @@
 """Safety check on the overhead camera: alarm when more than 2 bricks are off the plates, or when a brick lies
-outside the arm's working space. See perception/safety.py for how bricks and plates are judged.
+outside the arm's working space. See perception/safety/bricks.py for how bricks and plates are judged.
 
   # Studio's overhead feed (/dev/video42), the annotated view in a browser at http://127.0.0.1:8767
   PYTHONPATH=perception/src .venv/bin/python perception/scripts/safety_check.py 42 --serve 8767

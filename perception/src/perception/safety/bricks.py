@@ -28,7 +28,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .tracking import ColorBlobConfig, ColorBlobDetector, FastLocator, ObjectClass, Palette, SceneTracker, keep_mask
+from ..tracking import ColorBlobConfig, ColorBlobDetector, FastLocator, ObjectClass, Palette, SceneTracker, keep_mask
 
 Polygon = tuple[tuple[float, float], ...]
 
@@ -47,7 +47,7 @@ DEFAULT_WORKSPACE: Polygon = (
     (0.0, 1.0),
 )
 # The live app's colour list, so the check tracks the same bricks as the live app.
-LIVE_APP_COLOURS = Path(__file__).resolve().parents[2] / "colours.json"
+LIVE_APP_COLOURS = Path(__file__).resolve().parents[3] / "colours.json"
 
 _KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
 _RING = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17))  # 8 px around a brick
