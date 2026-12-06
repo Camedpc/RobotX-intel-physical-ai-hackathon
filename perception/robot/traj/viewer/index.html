@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wrist-camera trajectories: simulation viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; --bg:#0b0b0b; --panel:#191919; --line:#303030; --axis:#474747; --txt:#efefef; --dim:#9c9c9c; --s1:#338ced; --s2:#e76624; --good:#0aac23; --warn:#fbb315; --bad:#e5484d; }
+  * { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--txt); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1560px; margin: 0 auto; padding: 16px 18px 60px; } h1 { font-size: 20px; margin: 0 0 2px; } h2 { font-size: 16px; margin: 0 0 8px; }
+  h3 { font-size: 13px; margin: 0 0 6px; color: var(--dim); font-weight: 600; } p { margin: 6px 0; } .dim { color: var(--dim); } .small { font-size: 12.5px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-top: 14px; }
+  .sim { display: inline-block; border: 1px solid var(--good); color: #7fe08e; border-radius: 6px; padding: 1px 8px; font-size: 12.5px; margin-left: 8px; vertical-align: 2px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; } .anim { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; }
+  .charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  table { border-collapse: collapse; font-size: 13px; width: 100%; } th, td { padding: 5px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th { color: var(--dim); font-weight: 600; cursor: pointer; user-select: none; } th:hover { color: var(--txt); } th:first-child, td:first-child { text-align: left; }
+  tbody tr { cursor: pointer; } tbody tr:hover { background: #222; } tr.sel { background: #16283d; box-shadow: inset 3px 0 0 var(--s1); } tr.cmp { box-shadow: inset 3px 0 0 var(--s2); }
+  .tag { font-size: 11.5px; border-radius: 4px; padding: 0 5px; margin-left: 6px; border: 1px solid var(--axis); color: var(--dim); }
+  .ok { color: #58d06c; } .ko { color: #ff8589; } .wn { color: var(--warn); }
+  svg { display: block; width: 100%; height: auto; } svg text { fill: var(--dim); font: 12px system-ui, "Segoe UI", sans-serif; } svg text.ink { fill: var(--txt); }
+  #map circle.pl { cursor: pointer; } #map text { pointer-events: none; }
+  .ctl { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; } .ctl input[type=range] { flex: 1; min-width: 160px; }
+  button, select { background: #262626; color: var(--txt); border: 1px solid var(--axis); border-radius: 7px; padding: 5px 12px; font: inherit; cursor: pointer; } button:hover, select:hover { border-color: #888; }
+  .v3 { position: relative; height: 560px; background: #101214; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .v3 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } #ov { cursor: grab; touch-action: none; }
+  .v3 .btns { position: absolute; left: 8px; top: 8px; display: flex; gap: 6px; } .v3 .btns button { padding: 2px 9px; font-size: 12.5px; background: rgba(38,38,38,.85); }
+  .v3 .note { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--dim); pointer-events: none; }
+  #cCam { display: block; width: 100%; background: #111; border: 1px solid var(--line); border-radius: 8px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--dim); margin: 6px 0; } .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+  .flags { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; } .flag { border-radius: 7px; padding: 4px 10px; font-weight: 600; font-size: 13px; border: 1px solid; }
+  .flag.g { border-color: #1d6b2b; color: #7fe08e; background: #0f2414; } .flag.r { border-color: #8c2a2e; color: #ffb3b5; background: #331415; } .flag.a { border-color: #8a6410; color: #ffd66b; background: #2e2408; }
+  .meters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .m { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #141414; }
+  .m span { display: block; color: var(--dim); font-size: 12px; line-height: 1.25; min-height: 30px; } .m b { font-size: 18px; font-variant-numeric: tabular-nums; } .m small { display: block; color: var(--dim); font-size: 11.5px; }
+  .m.bad { border-color: #8c2a2e; background: #2a1213; } .m.bad b { color: #ff8589; }
+  #info { font-variant-numeric: tabular-nums; min-height: 22px; margin-top: 8px; }
+  .hold { border: 2px dashed var(--axis); border-radius: 10px; min-height: 170px; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--dim); padding: 20px; }
+  #tip { position: fixed; pointer-events: none; background: rgba(11,11,11,.95); border: 1px solid #555; border-radius: 6px; padding: 5px 9px; font-size: 12.5px; display: none; z-index: 9; max-width: 300px; }
+  #err { display: none; background: #331415; border: 1px solid #8c2a2e; color: #ffb3b5; border-radius: 8px; padding: 8px 12px; margin-top: 10px; white-space: pre-wrap; font: 12.5px Consolas, monospace; }
+  #msg { display: none; padding: 30px; text-align: center; color: var(--warn); }
+  @media (max-width: 1100px) { .cols, .anim, .charts { grid-template-columns: minmax(0, 1fr); } .meters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wrist-camera trajectories round the brick <span class="sim">simulation only: nothing here moves the arm</span></h1>
+  <p class="dim">Each method is a way of turning the wrist camera round a Duplo brick lying on the table. All are scored by the same model of the SO-101, on the same 12 brick places. Pick a method and a place, then watch the path before anything is tried on the real arm.</p>
+  <div id="err"></div>
+
+  <section>
+    <div class="cols">
+      <div>
+        <h2>1. Methods compared</h2>
+        <div style="overflow-x:auto"><table id="tab"><thead></thead><tbody></tbody></table></div>
+        <p class="small dim" id="tabnote"></p>
+        <div class="ctl" style="margin-top:10px"><label class="dim">Overlay a second method for comparison <select id="cmp"></select></label></div>
+      </div>
+      <div>
+        <h2>2. Brick place</h2>
+        <h3>The 12 places seen from above; click one</h3>
+        <svg id="map" viewBox="0 0 330 340"></svg>
+        <div class="legend"><span><i style="background:var(--good)"></i>passes</span><span><i style="background:var(--bad)"></i>fails</span><span><i style="background:#555"></i>no path / not scored yet</span></div>
+        <p class="small" id="placeinfo"></p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Animation <span class="dim small" id="what"></span></h2>
+    <div class="ctl"><button id="play">Play</button><input type="range" id="t" min="0" max="1" value="0" step="1">
+      <label class="dim">speed <select id="speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select></label>
+      <label class="dim">brick turned by <input type="range" id="yaw" min="0" max="85" value="20" style="min-width:110px;flex:0;vertical-align:middle"> <span id="yawv"></span></label>
+      <label class="dim"><input type="checkbox" id="skel"> skeleton</label></div>
+    <div id="msg"></div>
+    <div class="anim" id="animbox">
+      <div>
+        <h3>The arm, the table, the brick and the camera (drag to turn, wheel to zoom, right-drag or shift-drag to move)</h3>
+        <div class="v3"><canvas id="gl"></canvas><canvas id="ov"></canvas>
+          <div class="btns"><button data-v="reset">reset view</button><button data-v="top">from above</button><button data-v="side">from the side</button><button data-v="front">from the front</button><button data-v="brick">close to the brick</button></div>
+          <div class="note" id="note3"></div></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>camera path, selected method</span><span><i style="background:var(--bad)"></i>frames that are not safe</span><span><i style="background:var(--warn)"></i>frames with the brick hidden</span><span><i style="background:var(--s2)"></i>camera path, second method</span><span><i style="background:#7a3a3d"></i>circle the camera must stay outside (104 mm from the base axis)</span></div>
+        <div id="info" class="small"></div>
+      </div>
+      <div>
+        <h3>What the wrist camera should see (model, 640 x 480)</h3>
+        <canvas id="cCam" width="640" height="480"></canvas>
+        <div class="legend"><span><i style="background:var(--good)"></i>side wall seen at 15&deg; or more</span><span><i style="background:var(--warn)"></i>side wall below 15&deg;</span><span><i style="background:#2b6cb0"></i>top face</span><span><i style="background:#e9e3d0"></i>gripper fingers</span></div>
+        <div class="flags" id="flags"></div>
+        <div class="meters" id="meters"></div>
+        <p class="small dim">The picture is drawn from the model: a 31.8 x 31.8 x 19.2 mm box at the brick place, and the outline of the fingers as they appear in real images. Lens distortion is not drawn. Numbers are rounded to the millimetre; the safe / hidden flags come from the scoring harness.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>4. Charts</h2>
+    <div class="legend"><span><i style="background:var(--s1)"></i><span id="lg1">selected method</span></span><span id="lg2w" style="display:none"><i style="background:var(--s2)"></i><span id="lg2"></span></span><span><i style="background:rgba(229,72,77,.35)"></i>not safe</span><span><i style="background:rgba(251,179,21,.3)"></i>brick hidden</span></div>
+    <div class="charts">
+      <div><h3>Camera height above the table plane, seen from the brick, over time</h3><svg id="chEl" viewBox="0 0 560 250"></svg></div>
+      <div><h3>Best angle at which a side wall is seen, by the direction the wall faces</h3><svg id="chWall" viewBox="0 0 560 250"></svg></div>
+      <div><h3>Camera distance to the robot base axis, over time</h3><svg id="chLens" viewBox="0 0 560 250"></svg></div>
+    </div>
+    <p class="small dim">Left: 90&deg; means straight above the brick; lower means the side walls are seen more squarely. Click a time chart to jump there. Middle: the thin vertical marks are the four walls of the brick as turned by the slider above.</p>
+  </section>
+
+  <section>
+    <h2>5. Anomaly check on real images <span class="tag">not connected yet</span></h2>
+    <div class="hold" id="anomaly"><div><b>Empty on purpose.</b><br>Later, an image-processing step will be plugged in here: heat maps computed by Anomalib from a real recording of the chosen trajectory, shown frame by frame next to the simulated picture above.<br>Nothing is computed and no real image is read for now.</div></div>
+  </section>
+  <p class="small dim" id="status">loading...</p>
+</main>
+<div id="tip"></div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
+const errs = []; function fail(e) { errs.push(String(e && e.stack || e)); const b = $('#err'); b.style.display = 'block'; b.textContent = 'Page error:\n' + errs.join('\n'); }
+window.addEventListener('error', e => fail(e.error || e.message)); window.addEventListener('unhandledrejection', e => fail(e.reason));
+const el = (tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; return e; };
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const tip = $('#tip'), showTip = (ev, h) => { tip.innerHTML = h; tip.style.display = 'block'; tip.style.left = Math.min(ev.clientX + 14, innerWidth - 310) + 'px'; tip.style.top = (ev.clientY + 14) + 'px'; }, hideTip = () => { tip.style.display = 'none'; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = (v, d) => v == null || !isFinite(v) ? '–' : (+v).toFixed(d == null ? 1 : d);
+
+// limits used by the scoring harness (perception/robot/traj/common.py); they are not written in the plan files
+const LIM = { tip_z: 35, cam_z: 45, tip_brick: 33, wrist_z: 50, lens: 104, grip: 62, edge: 100, dmin: 110, dmax: 210 };
+const BRICK = [31.8, 31.8, 19.2], GRID = []; for (const r of [160, 190, 220, 250]) for (const b of [-25, 0, 25]) GRID.push([Math.round(r * Math.cos(b * Math.PI / 180)), Math.round(r * Math.sin(b * Math.PI / 180))]);
+
+let M = [], lastList = '', sel = null, cmp = '', place = 4, P = null, C = null, fi = 0, playing = false, lastT = 0, token = 0, sortKey = 'ok', sortDir = -1, MODEL = null;
+const cache = new Map();
+const getJSON = u => fetch(u, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+const meth = n => M.find(m => m.name === n);
+function plan(name, i) { const m = meth(name); if (!m || !m.plans.includes(i)) return Promise.resolve(null); const k = name + '/' + i + '/' + m.mtime; if (!cache.has(k)) { if (cache.size > 40) cache.clear(); cache.set(k, getJSON('/api/plan/' + encodeURIComponent(name) + '/' + i)); } return cache.get(k); }
+
+// ---- methods table ---------------------------------------------------------------------------------------------------
+function rowsOf(m) { if (m.rows && m.rows.length) return m.rows; return m.plans.map(i => ({ i, brick_mm: GRID[i] || [0, 0], unknown: true })); }
+function stats(m) { const rows = m.rows || [], pl = rows.filter(r => !r.none), med = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; }, sum = k => pl.reduce((s, r) => s + (r[k] || 0), 0);
+  return { name: m.name, scored: rows.length, ok: rows.filter(r => r.ok).length, nopath: rows.filter(r => r.none).length, worst: pl.length ? Math.min(...pl.map(r => r.wall_worst)) : null, median: med(pl.map(r => r.wall_median)),
+    unseen: pl.length ? sum('unseen') : null, unsafe: pl.length ? sum('unsafe') : null, frames: sum('frames'), time: pl.length ? Math.max(...pl.map(r => r.time_s)) : null, plan_s: rows.length ? Math.max(...rows.map(r => r.plan_s || 0)) : null, done: !!m.summary }; }
+const COLS = [
+  ['name', 'method', 'Name of the method (a file in perception/robot/traj/methods/)', s => esc(s.name) + (s.done ? '' : '<span class="tag">not scored yet</span>')],
+  ['ok', 'places that pass', 'Brick places, out of 12, where the path is safe at every frame, within the joint limits, and shows every side wall at 15 degrees or more', s => s.scored ? `<b class="${s.ok === 12 ? 'ok' : s.ok ? 'wn' : 'ko'}">${s.ok}</b> / ${s.scored}` + (s.nopath ? ` <span class="dim">(${s.nopath} with no path)</span>` : '') : '–'],
+  ['worst', 'worst wall', 'Over all places with a path: the worst angle at which a side wall is seen at best, whichever way the brick is turned (90 = square on, 0 = edge on; 15 asked)', s => s.worst == null ? '–' : `<span class="${s.worst >= 15 ? '' : 'ko'}">${num(s.worst)}°</span>`],
+  ['median', 'median wall', 'Median over the places of the median wall angle', s => s.median == null ? '–' : num(s.median) + '°'],
+  ['unsafe', 'frames not safe', 'Frames, summed over the places, where something is too close to the table, the brick or the base', s => s.unsafe == null ? '–' : `<span class="${s.unsafe ? 'ko' : ''}">${s.unsafe}</span>`],
+  ['unseen', 'frames with brick hidden', 'Frames, summed over the places, where the whole brick is not in the picture clear of the fingers', s => s.unseen == null ? '–' : `<span class="${s.unseen ? 'wn' : ''}">${s.unseen}</span> <span class="dim">of ${s.frames}</span>`],
+  ['time', 'run time', 'Longest path over the places, in seconds on the arm', s => s.time == null ? '–' : num(s.time) + ' s'],
+  ['plan_s', 'planning time', 'Longest time taken to compute a path, in seconds', s => s.plan_s == null ? '–' : num(s.plan_s, 2) + ' s']];
+function renderTable() {
+  const S = M.map(stats), cmpv = (a, b) => { const x = a[sortKey], y = b[sortKey]; if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir; };
+  S.sort((a, b) => cmpv(a, b) || (b.ok - a.ok) || ((b.worst || 0) - (a.worst || 0)) || a.name.localeCompare(b.name));
+  $('#tab thead').innerHTML = '<tr>' + COLS.map(c => `<th data-k="${c[0]}" title="${esc(c[2])}">${c[1]}${sortKey === c[0] ? (sortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr>';
+  $('#tab tbody').innerHTML = S.length ? S.map(s => `<tr data-n="${esc(s.name)}" class="${s.name === sel ? 'sel' : s.name === cmp ? 'cmp' : ''}">` + COLS.map(c => `<td>${c[3](s)}</td>`).join('') + '</tr>').join('') : '<tr><td colspan="8" class="dim">No method found in outputs/traj/ yet. Run: python perception/robot/traj/common.py NAME</td></tr>';
+  $('#tabnote').textContent = `${M.length} method${M.length === 1 ? '' : 's'} found in outputs/traj/ (the folder is read again every few seconds). Click a column to sort, a row to select. Hover a column title for what it means.`;
+  const c = $('#cmp'); c.innerHTML = '<option value="">none</option>' + M.filter(m => m.name !== sel).map(m => `<option${m.name === cmp ? ' selected' : ''}>${esc(m.name)}</option>`).join('');
+}
+$('#tab thead').onclick = e => { const th = e.target.closest('th'); if (!th) return; const k = th.dataset.k; if (k === sortKey) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'name' || k === 'unsafe' || k === 'unseen' || k === 'time' || k === 'plan_s' ? 1 : -1; } renderTable(); };
+$('#tab tbody').onclick = e => { const tr = e.target.closest('tr'); if (!tr || !tr.dataset.n) return; sel = tr.dataset.n; if (cmp === sel) cmp = ''; renderTable(); renderMap(); loadPlans(); };
+$('#cmp').onchange = e => { cmp = e.target.value; renderTable(); renderMap(); loadPlans(); };
+
+// ---- place map -------------------------------------------------------------------------------------------------------
+const rowAt = (name, i) => { const m = meth(name); return m ? rowsOf(m).find(r => r.i === i) : null; };
+const rowCol = r => !r || r.none || r.unknown ? '#555' : r.ok ? css('--good') : css('--bad');
+function why(r) { if (!r) return 'not scored yet'; if (r.unknown) return 'not scored yet'; if (r.none) return 'the method found no path here'; if (r.ok) return 'passes';
+  const a = []; if (r.unsafe) a.push(r.unsafe + ' frames not safe'); if (r.out_of_limits) a.push(r.out_of_limits + ' frames beyond the joint limits'); if (r.wall_worst < 15) a.push('worst wall seen at only ' + num(r.wall_worst) + '°'); return 'fails: ' + (a.join(', ') || 'see numbers'); }
+function renderMap() {
+  const sv = $('#map'); sv.innerHTML = ''; const S = 1.15, ox = 165, oy = 318, xy = b => [ox - b[1] * S, oy - b[0] * S], m = meth(sel), rows = m ? rowsOf(m) : GRID.map((b, i) => ({ i, brick_mm: b, unknown: true }));
+  for (const r of [100, 200]) { sv.append(el('path', { d: `M${ox - r * S},${oy} A${r * S},${r * S} 0 0 1 ${ox + r * S},${oy}`, fill: 'none', stroke: '#303030' })); sv.append(el('text', { x: ox + 4, y: oy - r * S - 4 }, r + ' mm')); }
+  sv.append(el('path', { d: `M${ox + 104 * S},${oy} A${104 * S},${104 * S} 0 0 0 ${ox - 104 * S},${oy}`, fill: 'none', stroke: '#7a3a3d', 'stroke-dasharray': '3 3' }));
+  sv.append(el('rect', { x: ox - 22, y: oy - 14, width: 44, height: 28, rx: 5, fill: '#333', stroke: '#666' })); sv.append(el('text', { x: ox, y: oy + 4, 'text-anchor': 'middle', class: 'ink' }, 'base'));
+  sv.append(el('text', { x: 6, y: 14 }, 'forward ↑')); sv.append(el('text', { x: 6, y: 336 }, "robot's left")); sv.append(el('text', { x: 324, y: 336, 'text-anchor': 'end' }, "robot's right"));
+  for (const r of rows) { const p = xy(r.brick_mm), c = el('circle', { cx: p[0], cy: p[1], r: 11, fill: rowCol(r), stroke: r.i === place ? '#fff' : '#191919', 'stroke-width': r.i === place ? 3 : 1.5, class: 'pl' });
+    const r2 = cmp ? rowAt(cmp, r.i) : null; c.onclick = () => { place = r.i; renderMap(); loadPlans(); };
+    c.onmousemove = ev => showTip(ev, `<b>place ${r.i}</b>: brick at x ${r.brick_mm[0]}, y ${r.brick_mm[1]} mm<br>${esc(sel || '')}: ${why(r)}` + (cmp ? `<br>${esc(cmp)}: ${why(r2)}` : '')); c.onmouseleave = hideTip; sv.append(c);
+    sv.append(el('text', { x: p[0], y: p[1] + 4, 'text-anchor': 'middle', style: 'fill:#fff;font-weight:700' }, r.i));
+    if (cmp) sv.append(el('rect', { x: p[0] + 7, y: p[1] - 16, width: 9, height: 9, rx: 2, fill: rowCol(r2), stroke: css('--s2'), 'stroke-width': 1.5 })); }
+  const r = rows.find(x => x.i === place);
+  $('#placeinfo').innerHTML = r ? `<b>Place ${r.i}</b>: brick ${Math.round(Math.hypot(r.brick_mm[0], r.brick_mm[1]))} mm from the base (x ${r.brick_mm[0]}, y ${r.brick_mm[1]}). <span class="${r.ok ? 'ok' : r.none || r.unknown ? 'dim' : 'ko'}">${esc(sel || '')}: ${why(r)}</span>` + (r.frames ? `<br><span class="dim">worst wall ${num(r.wall_worst)}°, median ${num(r.wall_median)}°, ${r.unseen} of ${r.frames} frames with the brick hidden, ${num(r.time_s)} s run, ${num(r.plan_s, 2)} s to plan, fastest joint ${num(r.max_joint_speed, 0)}°/s, roll ${num(r.max_roll_speed, 0)}°/s</span>` : '') + (cmp ? `<br><span style="color:var(--s2)">${esc(cmp)}: ${why(rowAt(cmp, r.i))}</span> <span class="dim">(small square on the map)</span>` : '') : '<span class="dim">Pick a place.</span>';
+}
+
+// ---- loading ---------------------------------------------------------------------------------------------------------
+async function refresh() {
+  const d = await getJSON('/api/methods'); if (!d) { $('#status').textContent = 'The server does not answer (is serve.py still running?)'; return; }
+  const s = JSON.stringify(d.methods); if (s === lastList) return; const first = !lastList; lastList = s; const old = meth(sel), oldc = meth(cmp); M = d.methods;
+  if (!meth(sel)) { const S = M.map(stats).sort((a, b) => b.ok - a.ok || (b.worst || 0) - (a.worst || 0)); sel = S.length ? S[0].name : null; }
+  if (cmp && !meth(cmp)) cmp = '';
+  renderTable(); renderMap();
+  const now = meth(sel), nowc = meth(cmp); if (first || !old || !now || old.mtime !== now.mtime || (nowc && (!oldc || oldc.mtime !== nowc.mtime))) loadPlans();
+  setStatus();
+}
+async function loadPlans() {
+  const my = ++token, a = sel ? await plan(sel, place) : null, b = cmp ? await plan(cmp, place) : null; if (my !== token) return;
+  P = a && a.per_frame && a.per_frame.length ? a : null; C = b && b.per_frame && b.per_frame.length ? b : null;
+  $('#what').textContent = sel ? `· ${sel}, place ${place}` + (cmp ? ` · compared with ${cmp}` : '') : '';
+  $('#lg1').textContent = sel || 'selected method'; $('#lg2w').style.display = cmp ? '' : 'none'; $('#lg2').textContent = cmp + (cmp && !C ? ' (no path here)' : '');
+  const box = $('#animbox'), msg = $('#msg');
+  if (!P) { playing = false; $('#play').textContent = 'Play'; msg.style.display = 'block'; box.style.opacity = .25; msg.textContent = !sel ? 'No method to show yet.' : `${sel} has no path for place ${place} (${why(rowAt(sel, place))}). Pick another place or another method.`; }
+  else { msg.style.display = 'none'; box.style.opacity = 1; fi = Math.min(fi, P.per_frame.length - 1); $('#t').max = P.per_frame.length - 1; }
+  renderCharts(); draw(); setStatus();
+}
+function setStatus() { $('#status').textContent = `ready · ${M.length} method(s) · ${P ? P.per_frame.length + ' frames loaded' : 'no plan loaded'} · 3D: ${GL ? 'WebGL' : 'no WebGL, stick view only'}, ${!GL ? 'arm drawn as a skeleton' : MODEL && MODEL.triangles ? 'SO-101 link meshes (' + MODEL.triangles + ' triangles, simplified) placed with the URDF' : MODEL ? 'no mesh files found, stick view' : 'arm model loading'}`; }
+
+// ---- small matrix kit (4x4, column-major) ----------------------------------------------------------------------------
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
+const fromRows = R => { const o = new Float32Array(16); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o[c * 4 + r] = R[r][c]; return o; };
+const ident = () => fromRows([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]);
+function box(R, t, s) { const o = new Float32Array(16); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[c * 4 + r] = R[r][c] * s[c]; o[12] = t[0]; o[13] = t[1]; o[14] = t[2]; o[15] = 1; return o; }
+function rotAxis(ax, a) { const n = Math.hypot(ax[0], ax[1], ax[2]) || 1, x = ax[0] / n, y = ax[1] / n, z = ax[2] / n, c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+  return fromRows([[t * x * x + c, t * x * y - s * z, t * x * z + s * y, 0], [t * x * y + s * z, t * y * y + c, t * y * z - s * x, 0], [t * x * z - s * y, t * y * z + s * x, t * z * z + c, 0], [0, 0, 0, 1]]); }
+const rotZ = a => [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const n = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
+
+// ---- 3D view ---------------------------------------------------------------------------------------------------------
+const VIEWS = { reset: { az: -52, el: 24, d: 760, tg: [150, 0, 70] }, top: { az: -90, el: 89, d: 800, tg: [150, 0, 0] }, side: { az: -90, el: 4, d: 760, tg: [150, 0, 90] }, front: { az: 0, el: 12, d: 760, tg: [150, 0, 90] } };
+let V = JSON.parse(JSON.stringify(VIEWS.reset)), VP = ident(), camX = [1, 0, 0], camY = [0, 0, 1];
+const glc = $('#gl'), ovc = $('#ov'), og = ovc.getContext('2d'); let GL = null, lit = null, lin = null, cube = null, gridBuf = null, gridN = 0, meshes = [], dpr = 1, VW = 10, VH = 10;
+function initGL() {
+  let gl = null; try { gl = glc.getContext('webgl', { antialias: true }) || glc.getContext('experimental-webgl'); } catch (e) { gl = null; }
+  if (!gl) return;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(s)); return s; };
+  const prog = (vs, fs, names) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
+    const o = { p }; for (const n of names) o[n] = n[0] === 'u' ? gl.getUniformLocation(p, n) : gl.getAttribLocation(p, n); return o; };
+  try {
+    lit = prog('attribute vec3 aP; attribute vec3 aN; uniform mat4 uVP; uniform mat4 uM; varying vec3 vN; void main(){ vN = (uM * vec4(aN, 0.0)).xyz; gl_Position = uVP * uM * vec4(aP, 1.0); }',
+      'precision mediump float; varying vec3 vN; uniform vec3 uC; void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float d = 0.38 + 0.50 * max(dot(n, normalize(vec3(0.35, -0.45, 0.82))), 0.0) + 0.16 * max(dot(n, normalize(vec3(-0.6, 0.5, 0.3))), 0.0); gl_FragColor = vec4(uC * d, 1.0); }', ['aP', 'aN', 'uVP', 'uM', 'uC']);
+    lin = prog('attribute vec3 aP; attribute vec4 aC; uniform mat4 uVP; varying vec4 vC; void main(){ vC = aC; gl_Position = uVP * vec4(aP, 1.0); }', 'precision mediump float; varying vec4 vC; void main(){ gl_FragColor = vC; }', ['aP', 'aC', 'uVP']);
+  } catch (e) { fail(e); return; }
+  GL = gl; gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  // a unit cube centred on the origin, with normals
+  const v = []; for (let a = 0; a < 3; a++) for (const s of [-1, 1]) { const b = (a + 1) % 3, c = (a + 2) % 3, n = [0, 0, 0]; n[a] = s; const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => { const p = [0, 0, 0]; p[a] = s * .5; p[b] = x * .5; p[c] = y * .5; return p; }); for (const k of [0, 1, 2, 0, 2, 3]) v.push(...q[k], ...n); }
+  cube = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cube); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  // table grid every 50 mm and the circle the camera must stay outside of
+  const g = [], seg = (a, b, c) => g.push(...a, ...c, ...b, ...c);
+  for (let x = -200; x <= 450; x += 50) seg([x, -350, .4], [x, 350, .4], x === 0 ? [.42, .42, .42, 1] : [.2, .21, .23, 1]);
+  for (let y = -350; y <= 350; y += 50) seg([-200, y, .4], [450, y, .4], y === 0 ? [.42, .42, .42, 1] : [.2, .21, .23, 1]);
+  for (let k = 0; k < 72; k++) { const a = k * Math.PI / 36, b = (k + 1) * Math.PI / 36; seg([104 * Math.cos(a), 104 * Math.sin(a), .8], [104 * Math.cos(b), 104 * Math.sin(b), .8], [.62, .26, .28, 1]); }
+  gridBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g), gl.STATIC_DRAW); gridN = g.length / 7;
+}
+function loadModel(m) {
+  MODEL = m || { links: [], joints: [], triangles: 0 }; meshes = [];
+  if (GL && m) for (let li = 0; li < m.links.length; li++) for (const part of m.links[li].parts) {
+    const bin = atob(part.b64), u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+    const p = new Float32Array(u8.buffer), n = p.length / 9, o = new Float32Array(n * 18);
+    for (let t = 0; t < n; t++) { const a = t * 9, e1 = [p[a + 3] - p[a], p[a + 4] - p[a + 1], p[a + 5] - p[a + 2]], e2 = [p[a + 6] - p[a], p[a + 7] - p[a + 1], p[a + 8] - p[a + 2]], nn = unit(cross(e1, e2));
+      for (let k = 0; k < 3; k++) { const d = t * 18 + k * 6; o[d] = p[a + k * 3]; o[d + 1] = p[a + k * 3 + 1]; o[d + 2] = p[a + k * 3 + 2]; o[d + 3] = nn[0]; o[d + 4] = nn[1]; o[d + 5] = nn[2]; } }
+    const buf = GL.createBuffer(); GL.bindBuffer(GL.ARRAY_BUFFER, buf); GL.bufferData(GL.ARRAY_BUFFER, o, GL.STATIC_DRAW); meshes.push({ link: li, buf, n: n * 3, col: part.kind === 'motor' ? [.13, .13, .15] : [.88, .62, .2] });
+  }
+  $('#skel').checked = !meshes.length; setStatus(); draw();
+}
+function linkPoses(q) { const T = []; if (!MODEL) return T; const jq = {}; MODEL.joints.forEach((j, k) => { jq[j] = q[k]; });
+  for (const L of MODEL.links) { let m = fromRows(L.origin); if (L.parent >= 0) m = mul(T[L.parent], m); if (L.joint) m = mul(m, rotAxis(L.axis, jq[L.joint] || 0)); T.push(m); } return T; }
+function resize3() { const r = glc.parentElement.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2); VW = Math.max(50, r.width); VH = Math.max(50, r.height); for (const c of [glc, ovc]) { c.width = Math.round(VW * dpr); c.height = Math.round(VH * dpr); } }
+function setView() { const a = V.az * Math.PI / 180, e = V.el * Math.PI / 180, eye = [V.tg[0] + V.d * Math.cos(e) * Math.cos(a), V.tg[1] + V.d * Math.cos(e) * Math.sin(a), V.tg[2] + V.d * Math.sin(e)];
+  const z = unit(sub(eye, V.tg)), x = unit(cross([0, 0, 1], z)), y = cross(z, x); camX = x; camY = y;
+  const view = new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]);
+  const f = 1 / Math.tan(17 * Math.PI / 180), n = 20, fr = 6000, pr = new Float32Array([f / (VW / VH), 0, 0, 0, 0, f, 0, 0, 0, 0, (fr + n) / (n - fr), -1, 0, 0, 2 * fr * n / (n - fr), 0]); VP = mul(pr, view); }
+function scr(p) { const m = VP, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; if (w < 1) return null; return [((m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w * .5 + .5) * VW, (.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w * .5) * VH]; }
+function line3(pts, col, w, dash) { og.strokeStyle = col; og.lineWidth = w; og.setLineDash(dash || []); og.beginPath(); let pen = false; for (const p of pts) { const s = scr(p); if (!s) { pen = false; continue; } if (pen) og.lineTo(s[0], s[1]); else og.moveTo(s[0], s[1]); pen = true; } og.stroke(); og.setLineDash([]); }
+function label3(p, txt, col) { const s = scr(p); if (!s) return; og.font = '12px system-ui'; og.fillStyle = 'rgba(0,0,0,.6)'; og.fillText(txt, s[0] + 9, s[1] + 5); og.fillStyle = col || '#cfcfcf'; og.fillText(txt, s[0] + 8, s[1] + 4); }
+const brickAng = () => { const b = P.brick_mm; return Math.atan2(b[1], b[0]) + (+$('#yaw').value) * Math.PI / 180; };
+function draw3() {
+  setView(); const f = P ? P.per_frame[fi] : null;
+  if (GL) { const gl = GL; gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(.063, .071, .078, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(lit.p); gl.uniformMatrix4fv(lit.uVP, false, VP); gl.enableVertexAttribArray(lit.aP); gl.enableVertexAttribArray(lit.aN);
+    const solid = (buf, n, M4, col) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.vertexAttribPointer(lit.aP, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(lit.aN, 3, gl.FLOAT, false, 24, 12); gl.uniformMatrix4fv(lit.uM, false, M4); gl.uniform3fv(lit.uC, col); gl.drawArrays(gl.TRIANGLES, 0, n); };
+    const I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; solid(cube, 36, box(I3, [125, 0, -3], [650, 700, 6]), [.2, .21, .225]);
+    if (f) { solid(cube, 36, box(rotZ(brickAng()), [P.brick_mm[0], P.brick_mm[1], BRICK[2] / 2], BRICK), [.17, .42, .69]);
+      const R = f.R, c = f.cam; solid(cube, 36, box(R, [c[0] - R[0][2] * 7, c[1] - R[1][2] * 7, c[2] - R[2][2] * 7], [30, 22, 14]), f.safe ? [.16, .5, .9] : [.9, .28, .3]);
+      const T = linkPoses(f.q); for (const m of meshes) solid(m.buf, m.n, T[m.link], m.col); }
+    gl.disableVertexAttribArray(lit.aN); gl.useProgram(lin.p); gl.uniformMatrix4fv(lin.uVP, false, VP); gl.enableVertexAttribArray(lin.aP); gl.enableVertexAttribArray(lin.aC);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf); gl.vertexAttribPointer(lin.aP, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(lin.aC, 4, gl.FLOAT, false, 28, 12); gl.drawArrays(gl.LINES, 0, gridN); gl.disableVertexAttribArray(lin.aC); }
+  og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, VW, VH); og.lineCap = 'round'; og.lineJoin = 'round';
+  if (!GL) { for (let x = -200; x <= 450; x += 50) line3([[x, -350, 0], [x, 350, 0]], '#2a2c2f', 1); for (let y = -350; y <= 350; y += 50) line3([[-200, y, 0], [450, y, 0]], '#2a2c2f', 1); const c = []; for (let k = 0; k <= 72; k++) c.push([104 * Math.cos(k * Math.PI / 36), 104 * Math.sin(k * Math.PI / 36), 0]); line3(c, '#7a3a3d', 1.5); }
+  label3([0, 0, 0], 'robot base');
+  if (!f) return;
+  const F = P.per_frame, b = P.brick_mm, bc = [b[0], b[1], BRICK[2] / 2];
+  if (C) { line3(C.per_frame.map(x => x.cam), css('--s2'), 2); const g = C.per_frame[Math.min(fi, C.per_frame.length - 1)], s = scr(g.cam); if (s) { og.fillStyle = css('--s2'); og.beginPath(); og.arc(s[0], s[1], 5, 0, 7); og.fill(); } }
+  let k0 = 0; const colOf = x => !x.safe ? css('--bad') : !x.seen ? css('--warn') : css('--s1');
+  for (let k = 1; k <= F.length; k++) if (k === F.length || colOf(F[k]) !== colOf(F[k0])) { line3(F.slice(k0, Math.min(k + 1, F.length)).map(x => x.cam), colOf(F[k0]), 3); k0 = k; }
+  if (!GL) { const a = brickAng(), co = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([x, y]) => [b[0] + (x * Math.cos(a) - y * Math.sin(a)) * BRICK[0] / 2, b[1] + (x * Math.sin(a) + y * Math.cos(a)) * BRICK[1] / 2]); for (const z of [0, BRICK[2]]) line3(co.map(p => [p[0], p[1], z]), '#4a90d9', 2); for (const p of co.slice(0, 4)) line3([[p[0], p[1], 0], [p[0], p[1], BRICK[2]]], '#4a90d9', 2); }
+  const n = f.arm.length; if ($('#skel').checked || !meshes.length) { line3(f.arm.slice(0, n - 1), meshes.length ? 'rgba(255,255,255,.75)' : '#b8b8b8', meshes.length ? 2 : 6); line3([f.arm[n - 2], f.arm[n - 1]], '#e8e2cf', meshes.length ? 2 : 5); for (const p of f.arm.slice(1, n - 1)) { const s = scr(p); if (s) { og.fillStyle = '#fff'; og.beginPath(); og.arc(s[0], s[1], 3, 0, 7); og.fill(); } } }
+  line3([f.arm[n - 2], f.cam], '#8a8f98', 4); line3([f.cam, bc], 'rgba(255,255,255,.55)', 1, [4, 4]);
+  const K = P.camera, R = f.R, ray = (u, v, L) => { const d = [(u - K.cx) / K.fx, (v - K.cy) / K.fy, 1]; return [0, 1, 2].map(r => f.cam[r] + (R[r][0] * d[0] + R[r][1] * d[1] + R[r][2] * d[2]) * L); }, cs = [[0, 0], [640, 0], [640, 480], [0, 480]].map(([u, v]) => ray(u, v, 55));
+  for (const c of cs) line3([f.cam, c], 'rgba(120,190,255,.8)', 1); line3([...cs, cs[0]], 'rgba(120,190,255,.8)', 1);
+  if (!GL) { const s = scr(f.cam); if (s) { og.fillStyle = f.safe ? css('--s1') : css('--bad'); og.beginPath(); og.arc(s[0], s[1], 7, 0, 7); og.fill(); } }
+  label3(f.cam, 'camera', '#bcdcff'); label3([b[0], b[1], BRICK[2]], 'brick'); label3(f.arm[n - 1], 'fingertips');
+  $('#note3').textContent = meshes.length ? 'SO-101 link meshes placed with the URDF; camera drawn as a box at the measured mount; jaw shown closed' : 'simplified stick view';
+}
+let drag = null;
+ovc.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, pan: e.button !== 0 || e.shiftKey }; ovc.setPointerCapture(e.pointerId); ovc.style.cursor = 'grabbing'; e.preventDefault(); });
+ovc.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.pan) { const k = V.d * 2 * Math.tan(17 * Math.PI / 180) / VH; for (let r = 0; r < 3; r++) V.tg[r] += (-camX[r] * dx + camY[r] * dy) * k; } else { V.az -= dx * .4; V.el = Math.max(-8, Math.min(89, V.el + dy * .4)); } draw3(); });
+const endDrag = () => { drag = null; ovc.style.cursor = 'grab'; }; ovc.addEventListener('pointerup', endDrag); ovc.addEventListener('pointercancel', endDrag); ovc.addEventListener('contextmenu', e => e.preventDefault());
+ovc.addEventListener('wheel', e => { e.preventDefault(); V.d = Math.max(120, Math.min(2500, V.d * Math.exp(e.deltaY * .001))); draw3(); }, { passive: false });
+document.querySelector('.v3 .btns').onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (!v) return; if (v === 'brick') { if (!P) return; V = { az: V.az, el: 22, d: 330, tg: [P.brick_mm[0], P.brick_mm[1], 50] }; } else V = JSON.parse(JSON.stringify(VIEWS[v])); draw3(); };
+
+// ---- simulated camera picture and per-frame numbers ------------------------------------------------------------------
+function polyDist(poly, p) { let d = 1e9, inside = false; for (let k = 0, j = poly.length - 1; k < poly.length; j = k++) { const a = poly[j], b = poly[k], vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy || 1)));
+  d = Math.min(d, Math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy)); if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside; } return inside ? -d : d; }
+function drawCam() {
+  const c = $('#cCam'), g = c.getContext('2d'); g.fillStyle = '#d9d9d9'; g.fillRect(0, 0, 640, 480); if (!P) return; const f = P.per_frame[fi];
+  const K = P.camera, R = f.R, cam = f.cam, pr = X => { const d = sub(X, cam), x = R[0][0] * d[0] + R[1][0] * d[1] + R[2][0] * d[2], y = R[0][1] * d[0] + R[1][1] * d[1] + R[2][1] * d[2], z = R[0][2] * d[0] + R[1][2] * d[1] + R[2][2] * d[2]; return [K.fx * x / z + K.cx, K.fy * y / z + K.cy, z]; };
+  const b = P.brick_mm, ang = brickAng(), ca = Math.cos(ang), sa = Math.sin(ang), W2 = BRICK[0] / 2, Hh = BRICK[2], Vx = (sx, sy, z) => [b[0] + sx * W2 * ca - sy * W2 * sa, b[1] + sx * W2 * sa + sy * W2 * ca, z];
+  const faces = [{ n: [0, 0, 1], q: [Vx(-1, -1, Hh), Vx(1, -1, Hh), Vx(1, 1, Hh), Vx(-1, 1, Hh)], top: 1 }];
+  for (const [nx, ny, a, d] of [[1, 0, [1, -1], [1, 1]], [0, 1, [1, 1], [-1, 1]], [-1, 0, [-1, 1], [-1, -1]], [0, -1, [-1, -1], [1, -1]]]) faces.push({ n: [nx * ca - ny * sa, nx * sa + ny * ca, 0], q: [Vx(a[0], a[1], 0), Vx(d[0], d[1], 0), Vx(d[0], d[1], Hh), Vx(a[0], a[1], Hh)] });
+  const txt = [];
+  for (const fa of faces) { const m = [0, 1, 2].map(k => fa.q.reduce((s, v) => s + v[k], 0) / 4), d = sub(cam, m), cs = dot(d, fa.n) / Math.hypot(d[0], d[1], d[2]); if (cs <= 0) continue;
+    const a = Math.asin(Math.min(1, cs)) * 180 / Math.PI, pts = fa.q.map(pr); if (pts.some(q => q[2] < 1)) continue; g.beginPath(); pts.forEach((q, k) => k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath();
+    g.fillStyle = fa.top ? '#2b6cb0' : a >= P.min_wall ? css('--good') : css('--warn'); g.fill(); g.strokeStyle = '#0b0b0b'; g.lineWidth = 2; g.stroke(); if (!fa.top) txt.push([a.toFixed(0) + '°', pr(m)]); }
+  g.font = '600 15px system-ui'; g.textAlign = 'center'; for (const [s, cc] of txt) { g.fillStyle = '#000'; g.fillText(s, cc[0] + 1, cc[1] + 6); g.fillStyle = '#fff'; g.fillText(s, cc[0], cc[1] + 5); } g.textAlign = 'start';
+  g.beginPath(); P.gripper_poly.forEach((q, k) => k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fillStyle = 'rgba(233,227,208,.95)'; g.fill(); g.strokeStyle = '#8d8672'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#555'; g.font = '12px system-ui'; g.fillText('gripper fingers', 270, 440);
+  if (!f.safe || !f.seen) { g.fillStyle = f.safe ? 'rgba(251,179,21,.92)' : 'rgba(229,72,77,.92)'; g.fillRect(0, 0, 640, 26); g.fillStyle = '#000'; g.font = '600 14px system-ui'; g.fillText((f.safe ? '' : 'NOT SAFE   ') + (f.seen ? '' : 'BRICK HIDDEN'), 10, 18); }
+  // numbers
+  const n = f.arm.length, grip = polyDist(P.gripper_poly, f.px), edge = Math.min(f.px[0], 640 - f.px[0], f.px[1], 480 - f.px[1]), dist = Math.hypot(...sub(cam, b)), wz = f.arm[n - 2][2];
+  const us = [], hid = []; if (f.tip_z < LIM.tip_z) us.push('fingertips too low'); if (f.tip_brick < LIM.tip_brick) us.push('fingertips too close to the brick'); if (cam[2] < LIM.cam_z) us.push('camera too low'); if (wz < LIM.wrist_z) us.push('wrist too low'); if (f.lens < LIM.lens) us.push('camera too close to the base');
+  if (grip < LIM.grip) hid.push('brick behind or too near the fingers'); if (edge < LIM.edge) hid.push('brick too near the image border'); if (dist < LIM.dmin) hid.push('camera too close to the brick'); if (dist > LIM.dmax) hid.push('camera too far from the brick');
+  $('#flags').innerHTML = (f.safe ? '<span class="flag g">Safe: nothing touches anything</span>' : `<span class="flag r">NOT SAFE: ${us.join(', ') || 'a clearance is at its limit'}</span>`) + (f.seen ? '<span class="flag g">Whole brick in view</span>' : `<span class="flag a">BRICK HIDDEN: ${hid.join(', ') || 'at the limit of the picture'}</span>`);
+  const mt = (lab, v, unit, lim, ok) => `<div class="m${ok ? '' : ' bad'}"><span>${lab}</span><b>${v}</b> ${unit}<small>${lim}</small></div>`;
+  $('#meters').innerHTML = mt('Camera to the base axis', f.lens, 'mm', 'must be ' + LIM.lens + ' or more', f.lens >= LIM.lens) + mt('Fingertips above the table', f.tip_z, 'mm', 'must be ' + LIM.tip_z + ' or more', f.tip_z >= LIM.tip_z) + mt('Fingertips to the brick', f.tip_brick, 'mm', 'must be ' + LIM.tip_brick + ' or more', f.tip_brick >= LIM.tip_brick) +
+    mt('Camera above the table', Math.round(cam[2]), 'mm', 'must be ' + LIM.cam_z + ' or more', cam[2] >= LIM.cam_z) + mt('Wrist above the table', Math.round(wz), 'mm', 'must be ' + LIM.wrist_z + ' or more', wz >= LIM.wrist_z) +
+    mt('Brick to the fingers, in the picture', Math.round(grip), 'px', 'must be ' + LIM.grip + ' or more', grip >= LIM.grip) + mt('Brick to the picture border', Math.round(edge), 'px', 'must be ' + LIM.edge + ' or more', edge >= LIM.edge) + mt('Camera to the brick', Math.round(dist), 'mm', 'between ' + LIM.dmin + ' and ' + LIM.dmax, dist >= LIM.dmin && dist <= LIM.dmax);
+  const F = P.per_frame; $('#info').innerHTML = `<b>${f.t.toFixed(2)} s</b> of ${F[F.length - 1].t.toFixed(1)} s · frame ${fi + 1} / ${F.length} · wrist roll ${(f.q[4] * 180 / Math.PI).toFixed(0)}° · camera ${f.el.toFixed(0)}° above the table plane, on side ${f.az.toFixed(0)}° of the brick · joints ${f.q.slice(0, 4).map(v => Math.round(v * 180 / Math.PI) + '°').join(', ')}`;
+}
+
+// ---- charts ----------------------------------------------------------------------------------------------------------
+let cursors = [], wallMarks = null;
+function chart(sv, o) {
+  sv.innerHTML = ''; const W = 560, H = 250, L = 44, R = 14, T = 14, B = 44, X = x => L + (x - o.x0) / ((o.x1 - o.x0) || 1) * (W - L - R), Y = y => T + (o.y1 - y) / (o.y1 - o.y0) * (H - T - B);
+  for (const b of o.bands || []) sv.append(el('rect', { x: X(b.a), y: T, width: Math.max(1.5, X(b.b) - X(b.a)), height: H - T - B, fill: b.col }));
+  for (const v of o.yt) { sv.append(el('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: v === o.y0 ? '#474747' : '#303030' })); sv.append(el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end' }, v + o.yu)); }
+  for (const v of o.xt) sv.append(el('text', { x: X(v), y: H - B + 16, 'text-anchor': 'middle' }, v + o.xu));
+  sv.append(el('text', { x: (L + W - R) / 2, y: H - 8, 'text-anchor': 'middle' }, o.xlabel));
+  if (o.hline != null) { sv.append(el('line', { x1: L, x2: W - R, y1: Y(o.hline), y2: Y(o.hline), stroke: '#efefef', 'stroke-dasharray': '5 4' })); sv.append(el('text', { x: W - R - 4, y: Y(o.hline) - 5, 'text-anchor': 'end', class: 'ink' }, o.hlabel)); }
+  for (const s of o.series) if (s.pts.length) sv.append(el('path', { d: s.pts.map((p, k) => (k ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(Math.max(o.y0, Math.min(o.y1, p[1]))).toFixed(1)).join(''), fill: 'none', stroke: s.col, 'stroke-width': 2, 'stroke-dasharray': s.dash || '' }));
+  if (!o.series.some(s => s.pts.length)) sv.append(el('text', { x: (L + W - R) / 2, y: (T + H - B) / 2, 'text-anchor': 'middle' }, 'no path to show'));
+  const hit = el('rect', { x: L, y: T, width: W - L - R, height: H - T - B, fill: 'transparent' }), xv = ev => { const bb = sv.getBoundingClientRect(); return o.x0 + ((ev.clientX - bb.left) / bb.width * W - L) / (W - L - R) * (o.x1 - o.x0); };
+  if (o.tip) { hit.onmousemove = ev => { const h = o.tip(xv(ev)); if (h) showTip(ev, h); else hideTip(); }; hit.onmouseleave = hideTip; } if (o.click) { hit.onclick = ev => o.click(xv(ev)); hit.style.cursor = 'pointer'; }
+  const extra = el('g', {}); sv.append(extra); sv.append(hit); return { X, Y, T, H, B, extra };
+}
+const frameAt = (F, t) => { let k = Math.round(t * 30); k = Math.max(0, Math.min(F.length - 1, k)); while (k > 0 && F[k].t > t) k--; while (k < F.length - 1 && F[k + 1].t <= t) k++; return k; };
+function bands(F) { const out = []; for (const [key, col] of [['seen', 'rgba(251,179,21,.22)'], ['safe', 'rgba(229,72,77,.28)']]) { let a = -1; for (let k = 0; k <= F.length; k++) { const bad = k < F.length && !F[k][key]; if (bad && a < 0) a = k; if (!bad && a >= 0) { out.push({ a: F[a].t, b: F[k - 1].t, col }); a = -1; } } } return out; }
+function ticks(max, step) { const a = []; for (let v = 0; v <= max + 1e-9; v += step) a.push(+v.toFixed(2)); return a; }
+function renderCharts() {
+  cursors = []; const F = P ? P.per_frame : [], G = C ? C.per_frame : [], tmax = Math.max(1, F.length ? F[F.length - 1].t : 0, G.length ? G[G.length - 1].t : 0), tstep = tmax > 40 ? 10 : tmax > 16 ? 5 : tmax > 6 ? 2 : 1, c1 = css('--s1'), c2 = css('--s2');
+  const jump = t => { if (!F.length) return; fi = frameAt(F, t); draw(); }, ftip = key => t => { if (!F.length) return ''; const f = F[frameAt(F, t)], g = G.length ? G[frameAt(G, Math.min(t, G[G.length - 1].t))] : null;
+    return `<b>${f.t.toFixed(2)} s</b><br>${esc(sel)}: ${key === 'el' ? 'camera ' + f.el.toFixed(0) + '° above the table plane' : 'camera ' + f.lens + ' mm from the base axis'}${f.safe ? '' : ', <span class="ko">not safe</span>'}${f.seen ? '' : ', <span class="wn">brick hidden</span>'}` + (g ? `<br>${esc(cmp)}: ${key === 'el' ? g.el.toFixed(0) + '°' : g.lens + ' mm'}` : ''); };
+  let ch = chart($('#chEl'), { x0: 0, x1: tmax, y0: 0, y1: 90, yt: [0, 30, 60, 90], yu: '°', xt: ticks(tmax, tstep), xu: ' s', xlabel: 'time', bands: bands(F), series: [{ pts: G.map(f => [f.t, f.el]), col: c2, dash: '6 4' }, { pts: F.map(f => [f.t, f.el]), col: c1 }], tip: ftip('el'), click: jump });
+  cursors.push(addCursor(ch));
+  const w = P ? P.wall : [], w2 = C ? C.wall : [], wm = Math.max(45, ...w, ...w2), y1 = wm > 60 ? 90 : wm > 45 ? 60 : 45, mw = P ? P.min_wall : 15;
+  ch = chart($('#chWall'), { x0: 0, x1: 355, y0: 0, y1, yt: ticks(y1, 15), yu: '°', xt: [0, 60, 120, 180, 240, 300], xu: '°', xlabel: 'direction the wall faces (0° = away from the base, 180° = towards it)', hline: mw, hlabel: 'asked: ' + mw + '°',
+    series: [{ pts: w2.map((v, k) => [k * 5, v]), col: c2, dash: '6 4' }, { pts: w.map((v, k) => [k * 5, v]), col: c1 }], tip: a => { const k = Math.max(0, Math.min(71, Math.round(a / 5))); return w.length ? `wall facing ${k * 5}°<br>${esc(sel)}: seen at <b>${num(w[k])}°</b> at best` + (w2.length ? `<br>${esc(cmp)}: ${num(w2[k])}°` : '') : ''; } });
+  wallMarks = ch; drawWallMarks();
+  const lm = Math.max(200, ...F.map(f => f.lens), ...G.map(f => f.lens)), ly = Math.ceil(lm / 50) * 50;
+  ch = chart($('#chLens'), { x0: 0, x1: tmax, y0: 0, y1: ly, yt: ticks(ly, 50), yu: '', xt: ticks(tmax, tstep), xu: ' s', xlabel: 'time (distance in mm)', bands: bands(F), hline: LIM.lens, hlabel: 'limit: ' + LIM.lens + ' mm, stay above',
+    series: [{ pts: G.map(f => [f.t, f.lens]), col: c2, dash: '6 4' }, { pts: F.map(f => [f.t, f.lens]), col: c1 }], tip: ftip('lens'), click: jump });
+  cursors.push(addCursor(ch));
+}
+function addCursor(ch) { const l = el('line', { y1: ch.T, y2: ch.H - ch.B, stroke: '#fff', 'stroke-width': 1.5, opacity: .8 }); ch.extra.append(l); return { l, X: ch.X }; }
+function drawWallMarks() { if (!wallMarks) return; const g = wallMarks.extra; g.innerHTML = ''; const y = +$('#yaw').value; for (let k = 0; k < 4; k++) { const a = (y + k * 90) % 360; if (a > 355) continue; g.append(el('line', { x1: wallMarks.X(a), x2: wallMarks.X(a), y1: wallMarks.T, y2: wallMarks.H - wallMarks.B, stroke: '#9c9c9c', 'stroke-width': 1, 'stroke-dasharray': '2 3' })); } }
+
+// ---- animation -------------------------------------------------------------------------------------------------------
+function draw() { $('#t').value = fi; $('#yawv').textContent = $('#yaw').value + '°'; draw3(); drawCam(); if (P) { const t = P.per_frame[fi].t; for (const c of cursors) { c.l.setAttribute('x1', c.X(t)); c.l.setAttribute('x2', c.X(t)); } } }
+$('#t').oninput = e => { fi = +e.target.value; draw(); }; $('#yaw').oninput = () => { draw(); drawWallMarks(); }; $('#skel').onchange = draw;
+function toggle() { if (!P) return; playing = !playing; $('#play').textContent = playing ? 'Pause' : 'Play'; if (playing) { if (fi >= P.per_frame.length - 1) fi = 0; lastT = performance.now(); requestAnimationFrame(tick); } }
+$('#play').onclick = toggle;
+function tick(now) { if (!playing || !P) return; const step = 1000 / 30 / (+$('#speed').value), k = Math.floor((now - lastT) / step); if (k > 0) { lastT += k * step; fi = Math.min(fi + k, P.per_frame.length - 1); draw(); if (fi >= P.per_frame.length - 1) { playing = false; $('#play').textContent = 'Play'; return; } } requestAnimationFrame(tick); }
+document.addEventListener('keydown', e => { if (/INPUT|SELECT|BUTTON/.test(e.target.tagName) || !P) return; if (e.key === ' ') { e.preventDefault(); toggle(); } else if (e.key === 'ArrowRight') { fi = Math.min(fi + 1, P.per_frame.length - 1); draw(); } else if (e.key === 'ArrowLeft') { fi = Math.max(fi - 1, 0); draw(); } });
+window.addEventListener('resize', () => { resize3(); draw3(); });
+
+{ const h = new URLSearchParams(location.hash.slice(1)); if (h.get('m')) sel = h.get('m'); if (h.get('c')) cmp = h.get('c'); if (h.get('p') != null && h.get('p') !== '') place = +h.get('p') || 0; if (h.get('f')) fi = +h.get('f') || 0; }
+initGL(); resize3(); draw();
+refresh().then(() => setInterval(refresh, 6000));
+getJSON('/api/model').then(loadModel);
+</script>
+</body>
+</html>

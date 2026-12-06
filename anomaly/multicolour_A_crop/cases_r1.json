@@ -1,0 +1,356 @@
+{
+"cases": [
+{
+"name": "v1mask_blue_f0",
+"colours": [
+"blue"
+],
+"fold": 0,
+"save_maps": true,
+"loc": "v1"
+},
+{
+"name": "v1mask_blue_f1",
+"colours": [
+"blue"
+],
+"fold": 1,
+"save_maps": false,
+"loc": "v1"
+},
+{
+"name": "v1mask_red_f0",
+"colours": [
+"red"
+],
+"fold": 0,
+"save_maps": true,
+"loc": "v1"
+},
+{
+"name": "v1mask_red_f1",
+"colours": [
+"red"
+],
+"fold": 1,
+"save_maps": false,
+"loc": "v1"
+},
+{
+"name": "v1mask_beige_f0",
+"colours": [
+"beige"
+],
+"fold": 0,
+"save_maps": true,
+"loc": "v1"
+},
+{
+"name": "v1mask_beige_f1",
+"colours": [
+"beige"
+],
+"fold": 1,
+"save_maps": false,
+"loc": "v1"
+},
+{
+"name": "v1mask_green_f0",
+"colours": [
+"green"
+],
+"fold": 0,
+"save_maps": true,
+"loc": "v1"
+},
+{
+"name": "v1mask_green_f1",
+"colours": [
+"green"
+],
+"fold": 1,
+"save_maps": false,
+"loc": "v1"
+},
+{
+"name": "v2mask_blue_f0",
+"colours": [
+"blue"
+],
+"fold": 0,
+"save_maps": true
+},
+{
+"name": "v2mask_blue_f1",
+"colours": [
+"blue"
+],
+"fold": 1,
+"save_maps": false
+},
+{
+"name": "v2mask_red_f0",
+"colours": [
+"red"
+],
+"fold": 0,
+"save_maps": true
+},
+{
+"name": "v2mask_red_f1",
+"colours": [
+"red"
+],
+"fold": 1,
+"save_maps": false
+},
+{
+"name": "v2mask_beige_f0",
+"colours": [
+"beige"
+],
+"fold": 0,
+"save_maps": true
+},
+{
+"name": "v2mask_beige_f1",
+"colours": [
+"beige"
+],
+"fold": 1,
+"save_maps": false
+},
+{
+"name": "v2mask_green_f0",
+"colours": [
+"green"
+],
+"fold": 0,
+"save_maps": true
+},
+{
+"name": "v2mask_green_f1",
+"colours": [
+"green"
+],
+"fold": 1,
+"save_maps": false
+},
+{
+"name": "v2keep_blue_f0",
+"colours": [
+"blue"
+],
+"fold": 0,
+"save_maps": true,
+"mode": "keep"
+},
+{
+"name": "v2keep_blue_f1",
+"colours": [
+"blue"
+],
+"fold": 1,
+"save_maps": false,
+"mode": "keep"
+},
+{
+"name": "v2keep_red_f0",
+"colours": [
+"red"
+],
+"fold": 0,
+"save_maps": true,
+"mode": "keep"
+},
+{
+"name": "v2keep_red_f1",
+"colours": [
+"red"
+],
+"fold": 1,
+"save_maps": false,
+"mode": "keep"
+},
+{
+"name": "v2keep_beige_f0",
+"colours": [
+"beige"
+],
+"fold": 0,
+"save_maps": true,
+"mode": "keep"
+},
+{
+"name": "v2keep_beige_f1",
+"colours": [
+"beige"
+],
+"fold": 1,
+"save_maps": false,
+"mode": "keep"
+},
+{
+"name": "v2keep_green_f0",
+"colours": [
+"green"
+],
+"fold": 0,
+"save_maps": true,
+"mode": "keep"
+},
+{
+"name": "v2keep_green_f1",
+"colours": [
+"green"
+],
+"fold": 1,
+"save_maps": false,
+"mode": "keep"
+},
+{
+"name": "v2rot_blue_f0",
+"colours": [
+"blue"
+],
+"fold": 0,
+"save_maps": true,
+"mode": "maskrot"
+},
+{
+"name": "v2rot_blue_f1",
+"colours": [
+"blue"
+],
+"fold": 1,
+"save_maps": false,
+"mode": "maskrot"
+},
+{
+"name": "v2rot_red_f0",
+"colours": [
+"red"
+],
+"fold": 0,
+"save_maps": true,
+"mode": "maskrot"
+},
+{
+"name": "v2rot_red_f1",
+"colours": [
+"red"
+],
+"fold": 1,
+"save_maps": false,
+"mode": "maskrot"
+},
+{
+"name": "v2rot_beige_f0",
+"colours": [
+"beige"
+],
+"fold": 0,
+"save_maps": true,
+"mode": "maskrot"
+},
+{
+"name": "v2rot_beige_f1",
+"colours": [
+"beige"
+],
+"fold": 1,
+"save_maps": false,
+"mode": "maskrot"
+},
+{
+"name": "v2rot_green_f0",
+"colours": [
+"green"
+],
+"fold": 0,
+"save_maps": true,
+"mode": "maskrot"
+},
+{
+"name": "v2rot_green_f1",
+"colours": [
+"green"
+],
+"fold": 1,
+"save_maps": false,
+"mode": "maskrot"
+},
+{
+"name": "v2maskdrop_blue_f0",
+"colours": [
+"blue"
+],
+"fold": 0,
+"save_maps": true,
+"drop_cut": true
+},
+{
+"name": "v2maskdrop_blue_f1",
+"colours": [
+"blue"
+],
+"fold": 1,
+"save_maps": false,
+"drop_cut": true
+},
+{
+"name": "v2maskdrop_red_f0",
+"colours": [
+"red"
+],
+"fold": 0,
+"save_maps": true,
+"drop_cut": true
+},
+{
+"name": "v2maskdrop_red_f1",
+"colours": [
+"red"
+],
+"fold": 1,
+"save_maps": false,
+"drop_cut": true
+},
+{
+"name": "v2maskdrop_beige_f0",
+"colours": [
+"beige"
+],
+"fold": 0,
+"save_maps": true,
+"drop_cut": true
+},
+{
+"name": "v2maskdrop_beige_f1",
+"colours": [
+"beige"
+],
+"fold": 1,
+"save_maps": false,
+"drop_cut": true
+},
+{
+"name": "v2maskdrop_green_f0",
+"colours": [
+"green"
+],
+"fold": 0,
+"save_maps": true,
+"drop_cut": true
+},
+{
+"name": "v2maskdrop_green_f1",
+"colours": [
+"green"
+],
+"fold": 1,
+"save_maps": false,
+"drop_cut": true
+}
+]
+}
