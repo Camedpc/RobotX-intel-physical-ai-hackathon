@@ -3,7 +3,7 @@
 Everything is drawn with OpenCV (no GUI toolkit needed). The window has a toolbar on top, the camera
 view in the middle and a status bar below:
 
-  [Record] [Draw ROI] [Clear ROI] [Calibrate] [View: ...] [Mask: ...] [Select none] [Quit]
+  [Record] [Draw ROI] [Clear ROI] [Calibrate] [View: ...] [Mask: ...] [Paint: ...] [Select none] [Quit]
 
   * click a cube / bowl (or a cube's number badge, or press 1-9) to cycle it: focus -> hidden -> normal.
     Focused objects are the only ones in colour in the masked view; a hidden object is greyed out
@@ -16,6 +16,8 @@ view in the middle and a status bar below:
     The list is saved to colours.json and loaded on the next start
   * Camera [L]: locks the RealSense's exposure, gain and white balance at what the auto modes chose (press again
     for auto): with a controlled scene, auto exposure only makes colours drift when the white arm moves in
+  * Paint [P]: shows the objects in the masked view in their own colours, or repainted in the standard colours
+    (every cube green, every bowl blue, shape and shading kept) so the VLA sees one colour per kind of object
   * Record: saves raw, tracked and masked videos to the output folder
 
 `compose()` renders one window frame without touching any GUI, and `on_mouse` / `on_key` / `press`
@@ -39,7 +41,7 @@ from perception.tracking import (
     hue_name, load_roi, render, sample_colour,
 )
 from perception.tracking.palette import TOL_STEP, hue_bgr
-from perception.tracking.render import SELECT_COLOUR
+from perception.tracking.render import SELECT_COLOUR, STANDARD_COLOURS
 
 from .recorder import Recorder
 from .worker import Worker, calibrate
@@ -49,11 +51,13 @@ ROW_H, BTN_H = 46, 38  # toolbar row pitch / button height
 TB, SB = 8 + 2 * ROW_H, 32  # toolbar (two rows) / status bar height
 ROWS = [  # toolbar rows of (id, width)
     [("record", 165), ("roi", 160), ("clear_roi", 125), ("calibrate", 150), ("view", 215), ("mask", 140)],
-    [("colours", 170), ("add_colour", 190), ("camera", 215), ("clear_sel", 130), ("quit", 100)],
+    [("colours", 170), ("add_colour", 190), ("camera", 215), ("paint", 195), ("clear_sel", 130), ("quit", 100)],
 ]
 TOOLBAR_W = 8 + max(sum(w + 8 for _, w in row) for row in ROWS)  # narrowest canvas that shows every button
 PANEL_W, PANEL_ROW = 440, 36  # colour panel
 VIEWS = ("tracking", "masked", "split")
+PAINTS = ("own", "standard")
+"""How the masked view shows the kept objects: their own colours, or STANDARD_COLOURS (cubes green, bowls blue)."""
 FONT = cv2.FONT_HERSHEY_DUPLEX
 BG, BTN, BTN_HOVER = (30, 30, 30), (75, 75, 75), (105, 105, 105)
 RED, ORANGE, WHITE = (40, 40, 220), (0, 150, 255), (255, 255, 255)
@@ -89,6 +93,7 @@ class LiveApp:
         fps: float = 30.0,
         max_width: int = 1600,
         mask_mode: str = "grey",
+        paint: str = "own",
         selection_path: str | Path | None = None,
         colours_path: str | Path | None = None,
         follow: bool = True,
@@ -99,6 +104,9 @@ class LiveApp:
         self.max_width = max_width
         self.view_mode = "tracking"
         self.mask_mode = mask_mode
+        if paint not in PAINTS:
+            raise ValueError(f"paint must be one of {PAINTS}, not {paint!r}")
+        self.paint = paint
         self.sel = Selection()  # focus / hidden objects: what the VLA gets to see
         self.selection_path = Path(selection_path) if selection_path else None
         self.latest_masked = None  # the newest masked frame (what the VLA would be fed), when it was rendered
@@ -153,6 +161,12 @@ class LiveApp:
             self.view_mode = VIEWS[(VIEWS.index(self.view_mode) + 1) % len(VIEWS)]
         elif button == "mask":
             self.mask_mode = "black" if self.mask_mode == "grey" else "grey"
+        elif button == "paint":
+            self.paint = PAINTS[(PAINTS.index(self.paint) + 1) % len(PAINTS)]
+            self.recorder.log_event("PAINT", "-", self.paint)
+            self.write_selection()
+            self.toast("Masked view: cubes green, bowls blue (shape kept)" if self.paint == "standard"
+                       else "Masked view: objects in their own colours", 3)
         elif button == "clear_sel":
             self.clear_selection()
         elif button == "colours":
@@ -192,10 +206,14 @@ class LiveApp:
         self.toast(f"{what}   [focus: {_names(self.sel.focus) or 'none'} | hidden: {_names(self.sel.hidden) or 'none'}]", 3)
 
     def write_selection(self) -> None:
-        """Atomically write selection.json: {"mode", "focus", "hidden", "updated"} for the VLA side."""
+        """Atomically write selection.json: {"mode", "focus", "hidden", "paint", "colours", "updated"} for the VLA side.
+
+        `paint` is "own" or "standard"; with "standard", `colours` gives the BGR colour of each class."""
         if self.selection_path is None:
             return
-        data = {**self.sel.to_dict(), "updated": time.time()}
+        data = {**self.sel.to_dict(), "paint": self.paint, "updated": time.time()}
+        if self.paint == "standard":
+            data["colours"] = {cls.value: list(bgr) for cls, bgr in STANDARD_COLOURS.items()}
         tmp = self.selection_path.with_suffix(".tmp")
         try:
             tmp.write_text(json.dumps(data, indent=1))
@@ -523,7 +541,7 @@ class LiveApp:
             return self.cancel_colour_pick() if self.colour_picking else self.colour_action("close")
         c = chr(k).lower() if 0 <= k < 128 else ""
         keymap = {"r": "record", "o": "roi", "c": "calibrate", "v": "view", "m": "mask", "x": "clear_sel", "q": "quit",
-                  "k": "colours", "a": "add_colour", "l": "camera"}
+                  "k": "colours", "a": "add_colour", "l": "camera", "p": "paint"}
         if c in keymap:
             self.press(keymap[c])
         elif c in "123456789" and c:
@@ -576,6 +594,7 @@ class LiveApp:
             "calibrate": "Calibrate [C]",
             "view": f"View: {self.view_mode.capitalize()} [V]",
             "mask": f"Mask: {self.mask_mode.capitalize()} [M]",
+            "paint": "Paint: standard [P]" if self.paint == "standard" else "Paint: own [P]",
             "clear_sel": "Reset [X]",
             "colours": f"Colours: {len(self.palette.entries)} [K]" if not self.palette.any_colour else "Colours: any [K]",
             "add_colour": "Click an object..." if self.colour_picking else "Add colour [A]",
@@ -672,7 +691,8 @@ class LiveApp:
         tracked = self._draw_roi(draw_debug(color, self._tracks, self.selected, self.hidden))
         # The masked image costs ~10 ms: only make it when it is shown or recorded.
         need_masked = self.view_mode != "tracking" or self.recorder.active
-        masked = render(color, self._tracks, keep, self.mask_mode, hide=self.hidden) if need_masked else color
+        colours = STANDARD_COLOURS if self.paint == "standard" else None
+        masked = render(color, self._tracks, keep, self.mask_mode, hide=self.hidden, colours=colours) if need_masked else color
         if need_masked:
             self.latest_masked = masked
 

@@ -1,9 +1,16 @@
-"""Id-based masking, and the debug overlay with big, easy-to-read cube numbers."""
+"""Id-based masking, and the debug overlay with big, easy-to-read cube numbers.
+
+The kept objects are shown either in their own colours (`colours=None`) or repainted in one standard colour
+per class (`colours=STANDARD_COLOURS`: every cube green, every bowl blue). Repainting keeps each pixel's own
+lightness, so studs, edges, shadows and highlights stay visible; only the hue changes, and each object's mean
+lightness is moved to its standard colour's, so a red and a yellow brick look the same. A VLA trained on the
+standard colours then reads any new brick colour as "a cube" and any bowl as "the basket".
+"""
 
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Literal
 
 import cv2
@@ -12,6 +19,17 @@ import numpy as np
 from .types import ObjectClass, Track, TrackState
 
 Mode = Literal["grey", "black"]
+BGR = tuple[int, int, int]
+
+STANDARD_COLOURS: dict[ObjectClass, BGR] = {
+    ObjectClass.CUBE: (40, 160, 40),  # green
+    ObjectClass.BASKET: (210, 90, 40),  # blue
+}
+"""BGR colours every kept cube / bowl is repainted with when `render(colours=STANDARD_COLOURS)`. Mid-tone on
+purpose: a saturated pure green has no room to get lighter or darker, which flattens the brick."""
+
+STANDARD_CONTRAST = 1.3
+"""How much of an object's own light and shade shows through its standard colour: 1 keeps it as it is."""
 
 
 def parse_key(key: str | tuple[ObjectClass, int]) -> tuple[ObjectClass, int]:
@@ -80,12 +98,95 @@ def render(
     dilate_px: int = 3,
     feather_px: float = 2.0,
     hide: Iterable[str] = (),
+    colours: Mapping[ObjectClass, BGR] | None = None,
+    contrast: float = STANDARD_CONTRAST,
 ) -> np.ndarray:
     """Return `frame` with everything except the kept objects greyed out or blacked out.
-    Objects in `hide` are greyed out too, even when `keep` is None (everything kept)."""
+    Objects in `hide` are greyed out too, even when `keep` is None (everything kept).
+
+    `colours`: None shows the kept objects in their own colours; a {class: BGR} map such as
+    `STANDARD_COLOURS` repaints each kept object in its class's colour, keeping its shape (see the module doc).
+    A class missing from the map keeps its own colour."""
+    tracks = list(tracks)
+    if colours:
+        frame = recolour(frame, tracks, keep, colours, dilate_px, hide, contrast)
     mask = keep_mask(tracks, keep, dilate_px, hide)
     if mask is None:
         mask = np.zeros(frame.shape[:2], np.uint8)
+    return _blend(frame, mask, mode, feather_px)
+
+
+def recolour(
+    frame: np.ndarray,
+    tracks: Iterable[Track],
+    keep: Iterable[str] | None,
+    colours: Mapping[ObjectClass, BGR],
+    dilate_px: int = 3,
+    hide: Iterable[str] = (),
+    contrast: float = STANDARD_CONTRAST,
+) -> np.ndarray:
+    """`frame` with every shown object repainted in its class's colour, lightness kept; the rest untouched.
+
+    Bowls are painted first, so a cube lying in a bowl stays a cube. Only the object's own mask is painted, so
+    its outline is its real one; the ring that `keep_mask` grows around it by `dilate_px` is turned grey, so
+    neither a halo of the new colour nor a ring of the old one shows at the edge."""
+    keys = None if keep is None else {parse_key(k) for k in keep}
+    hidden = {parse_key(k) for k in hide}
+    shown = [(t.cls, region) for t in tracks
+             if (t.cls, t.id) not in hidden and (keys is None or (t.cls, t.id) in keys)
+             and (region := _painted(t)) is not None]
+    return paint_objects(frame, shown, colours, dilate_px, contrast)
+
+
+def paint_objects(
+    frame: np.ndarray,
+    objects: Iterable[tuple[ObjectClass, np.ndarray]],
+    colours: Mapping[ObjectClass, BGR],
+    dilate_px: int = 3,
+    contrast: float = STANDARD_CONTRAST,
+) -> np.ndarray:
+    """`recolour` for objects given as (class, bool mask) instead of tracks: what offline tools use to paint
+    recordings exactly as the live masked view does."""
+    shown = [(cls, region) for cls, region in objects if cls in colours and region.any()]
+    if not shown:
+        return frame
+    out = frame.copy()
+    lightness = _lightness(frame)
+    grey = cv2.cvtColor(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+    grow = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * dilate_px + 1,) * 2) if dilate_px > 0 else None
+    for cls, region in sorted(shown, key=lambda item: item[0] is ObjectClass.CUBE):
+        if grow is not None:
+            ring = cv2.dilate(region.astype(np.uint8), grow).astype(bool) & ~region
+            out[ring] = grey[ring]
+        # The object's own typical lightness: the median, so table pixels at the mask's edge do not shift it.
+        mean = float(np.median(lightness[region]))
+        out[region] = _paint(lightness[region], mean, colours[cls], contrast)
+    return out
+
+
+def render_masks(
+    frame: np.ndarray,
+    objects: Iterable[tuple[ObjectClass, np.ndarray]],
+    mode: Mode = "grey",
+    dilate_px: int = 3,
+    feather_px: float = 2.0,
+    colours: Mapping[ObjectClass, BGR] | None = None,
+    contrast: float = STANDARD_CONTRAST,
+) -> np.ndarray:
+    """`render` for objects given as (class, bool mask): only they are shown, in their own or the standard
+    colours; everything else is greyed or blacked out, with the same growing and feathering as `render`."""
+    objects = [(cls, region) for cls, region in objects if region is not None]
+    if colours:
+        frame = paint_objects(frame, objects, colours, dilate_px, contrast)
+    mask = np.zeros(frame.shape[:2], np.uint8)
+    for _, region in objects:
+        mask[region] = 255
+    if dilate_px > 0 and mask.any():
+        mask = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * dilate_px + 1,) * 2))
+    return _blend(frame, mask, mode, feather_px)
+
+
+def _blend(frame: np.ndarray, mask: np.ndarray, mode: Mode, feather_px: float) -> np.ndarray:
     alpha = mask.astype(np.float32) / 255.0
     if feather_px > 0:
         alpha = cv2.GaussianBlur(alpha, (0, 0), feather_px)
@@ -97,6 +198,21 @@ def render(
         raise ValueError(f"unknown mode {mode!r}")
     a = alpha[..., None]
     return (a * frame + (1.0 - a) * bg).astype(frame.dtype)
+
+
+def _lightness(bgr: np.ndarray) -> np.ndarray:
+    """CIELAB lightness, 0..100, in float: 8-bit Lab is too coarse for saturated colours."""
+    return cv2.cvtColor(bgr.astype(np.float32) / 255.0, cv2.COLOR_BGR2LAB)[..., 0]
+
+
+def _paint(lightness: np.ndarray, mean: float, colour: BGR, contrast: float) -> np.ndarray:
+    """`colour`'s hue and chroma at each pixel's own lightness, moved so that `mean` becomes `colour`'s."""
+    target = cv2.cvtColor(np.array([[colour]], np.float32) / 255.0, cv2.COLOR_BGR2LAB)[0, 0]
+    lab = np.empty((lightness.size, 1, 3), np.float32)
+    lab[:, 0, 0] = np.clip(target[0] + (lightness - mean) * contrast, 0, 100)
+    lab[:, 0, 1:] = target[1:]
+    bgr = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)[:, 0]
+    return np.clip(np.rint(bgr * 255), 0, 255).astype(np.uint8)
 
 
 # ---- debug overlay ----------------------------------------------------------

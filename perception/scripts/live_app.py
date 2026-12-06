@@ -45,6 +45,8 @@ def main() -> None:
     ap.add_argument("--no-hackathon", action="store_true", help="do not use the hackathon colour preset")
     ap.add_argument("--max-width", type=int, default=1600, help="scale the window down to this width if wider")
     ap.add_argument("--mask", choices=["grey", "black"], default="grey", help="start with this mask mode")
+    ap.add_argument("--paint", choices=["own", "standard"], default="own",
+                    help="kept objects in their own colours, or standard ones (cubes green, bowls blue); P toggles it")
     ap.add_argument("--width", type=int, default=1280, help="RealSense only")
     ap.add_argument("--height", type=int, default=720, help="RealSense only")
     ap.add_argument("--fps", type=int, default=30, help="RealSense only; also the recording frame rate")
@@ -62,7 +64,7 @@ def main() -> None:
     worker = Worker(tracker)
     worker.start()
     app = LiveApp(tracker, detector, worker, roi_path=args.roi, out_dir=args.out_dir,
-                  fps=args.fps, max_width=args.max_width, mask_mode=args.mask, selection_path=args.selection,
+                  fps=args.fps, max_width=args.max_width, mask_mode=args.mask, paint=args.paint, selection_path=args.selection,
                   colours_path=args.colours)
     rs_kwargs = dict(width=args.width, height=args.height, fps=args.fps, reset=not args.no_reset,
                      exposure_us=args.exposure, gain=args.gain, white_balance=args.white_balance,

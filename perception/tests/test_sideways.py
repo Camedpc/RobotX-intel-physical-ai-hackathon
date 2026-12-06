@@ -42,7 +42,10 @@ class SidewaysViewTest(unittest.TestCase):
         with_roi = max(d.area for d in detect())
         without = max(d.area for d in detect(roi=None))
         self.assertLess(with_roi, 60_000)
-        self.assertGreater(without, 250_000)
+        # Without the ROI a bluish wall-and-shelf piece is still far bigger than any real object. (It used to exceed
+        # 250 000 px; since a bowl keeps only pixels of its own colour, `basket_hue_band`, it is about 120 000.)
+        self.assertGreater(without, 100_000)
+        self.assertGreater(without, 2 * with_roi)
 
 
 if __name__ == "__main__":
